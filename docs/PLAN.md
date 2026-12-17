@@ -82,7 +82,7 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - Optimizar la app en general para que vaya más fluida
 - Visto en las capturas: en el detalle, muchos loros de parada tapan el recorrido (mostrar solo subida/bajada o hacerlos más pequeños)
 - Visto en las capturas: una ruta avisa del bus "en 6 min" en directo cuando andar hasta la parada son 10 min; avisar o descartar si ya no da tiempo
-- Avisos (pedido 17/12): falta concretar si son los avisos de transporte (desvíos y obras, con banner en Ir a y en la línea, fase 5) o los avisos de tu bus ("sal ya", "tu bus está a X min", "bájate en la próxima", fase 4)
+- Avisos de Vitrasa (pedido 17/12): desvíos y calles cortadas o bloqueadas, con aviso en Ir a, en cada línea y parada afectada y en las rutas (fuente por confirmar)
 - Capturas en la carpeta del proyecto: pendientes/
 
 ### Fase 4 · Viaje en curso, avisos y widgets
