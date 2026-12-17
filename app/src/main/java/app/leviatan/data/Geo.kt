@@ -68,3 +68,15 @@ data class BusPosition(
 
 /** Recorrido de una línea listo para dibujar. */
 data class RouteShape(val points: List<DoubleArray>, val color: Long, val dashed: Boolean = false)
+
+/** Por dónde viene un bus a tu parada: su posición, el camino que le queda y las paradas siguientes. */
+data class ArrivalTrack(
+    val bus: BusPosition?,
+    /** Recorrido desde el bus hasta tu parada. */
+    val approach: List<DoubleArray>,
+    /** Recorrido desde tu parada hasta el final. */
+    val ahead: List<DoubleArray>,
+    val color: Long,
+    /** Tu parada y las siguientes. */
+    val nextStops: List<Stop>,
+)

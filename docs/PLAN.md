@@ -71,7 +71,9 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ **Mis trayectos:** guardar una ruta y abrirla desde Ir a
 - ✅ Primer paso de la guía: botón **Empezar** que sigue tu posición y dice qué toca (camina hasta X, espera el 10, quedan 3 paradas, bájate en la próxima) mientras la pantalla está abierta
 - ✅ Mapa pintado con los colores del tema (opción «Clásico» en Ajustes)
-- Pendiente: tramos a pie por calles reales (OSRM) en vez de distancia estimada
+- ✅ (v0.6.0) Tramos a pie por calles reales (OSRM de OpenStreetMap) con indicaciones, y botones para abrir el tramo o el viaje en Google Maps
+- ✅ (v0.6.0) Si Vitrasa publica el horario sin el día de hoy, se usa el de un día equivalente (con aviso)
+- ✅ (v0.6.0) En la parada, tocar un bus abre por dónde viene (mapa), cuándo llega y su recorrido desde tu parada
 
 ### Fase 4 · Viaje en curso, avisos y widgets
 - Botón **Voy a hacerla** que activa **Tu viaje**: "Bájate en X", hora de llegada, paradas que faltan y barra origen → destino

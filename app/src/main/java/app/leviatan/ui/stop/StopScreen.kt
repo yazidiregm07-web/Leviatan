@@ -1,5 +1,7 @@
 package app.leviatan.ui.stop
 
+import androidx.compose.foundation.clickable
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,7 +90,7 @@ private fun lineRank(short: String): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StopScreen(stopId: String, onBack: () -> Unit, onOpenMap: () -> Unit) {
+fun StopScreen(stopId: String, onBack: () -> Unit, onOpenMap: () -> Unit, onOpenArrival: (LiveArrival) -> Unit = {}) {
     val vm: StopViewModel = viewModel(key = stopId) { StopViewModel(stopId) }
     val state by vm.state.collectAsStateWithLifecycle()
     val favorites by LeviatanApp.instance.prefs.favorites.collectAsStateWithLifecycle()
@@ -172,7 +174,7 @@ fun StopScreen(stopId: String, onBack: () -> Unit, onOpenMap: () -> Unit) {
             val minimal = style == app.leviatan.data.StopStyle.MINIMALISTA
             val first = state.live.firstOrNull()
             if (first != null && state.liveAt != null && !minimal) {
-                item { HeroArrival(first, state.liveAt!!, now) }
+                item { Box(Modifier.clickable { onOpenArrival(first) }) { HeroArrival(first, state.liveAt!!, now) } }
             } else if (!state.loading && state.liveError == null) {
                 item {
                     Text(
@@ -191,7 +193,7 @@ fun StopScreen(stopId: String, onBack: () -> Unit, onOpenMap: () -> Unit) {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         rest.forEachIndexed { i, a ->
                             if (i > 0) HorizontalDivider(Modifier.padding(start = 72.dp))
-                            ArrivalRow(a, state.liveAt ?: now, now)
+                            Box(Modifier.clickable { onOpenArrival(a) }) { ArrivalRow(a, state.liveAt ?: now, now) }
                         }
                     }
                 }

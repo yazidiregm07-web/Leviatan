@@ -66,6 +66,7 @@ import app.leviatan.ui.map.MapScreen
 import app.leviatan.ui.settings.SettingsScreen
 import app.leviatan.ui.stop.StopScreen
 import app.leviatan.ui.stop.StopMapScreen
+import app.leviatan.ui.stop.ArrivalScreen
 import app.leviatan.ui.theme.LeviatanTheme
 import app.leviatan.ui.theme.isDark
 
@@ -164,10 +165,20 @@ private fun LeviatanRoot(dark: Boolean) {
                 composable("route/{i}") { entry ->
                     RouteDetailScreen(entry.arguments?.getString("i")?.toIntOrNull() ?: 0, dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop)
                 }
+                composable("arrival/{id}/{line}/{head}") { entry ->
+                    val args = entry.arguments
+                    ArrivalScreen(
+                        args?.getString("id").orEmpty(), args?.getString("line").orEmpty(), args?.getString("head").orEmpty(),
+                        dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop,
+                    )
+                }
                 composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
                 composable("stop/{id}") { entry ->
                     val id = entry.arguments?.getString("id").orEmpty()
-                    StopScreen(id, onBack = { nav.popBackStack() }, onOpenMap = { nav.navigate("stopmap/$id") })
+                    StopScreen(
+                        id, onBack = { nav.popBackStack() }, onOpenMap = { nav.navigate("stopmap/$id") },
+                        onOpenArrival = { a -> nav.navigate("arrival/$id/${android.net.Uri.encode(a.line)}/${android.net.Uri.encode(a.headsign)}") },
+                    )
                 }
                 composable("place/{which}") { entry ->
                     PlaceScreen(entry.arguments?.getString("which").orEmpty(), dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop)

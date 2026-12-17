@@ -391,6 +391,47 @@ class GtfsStore(context: Context) {
         return out
     }
 
+    /** Primer y último punto de cada recorrido: shape_id -> [lat0, lon0, lat1, lon1]. */
+    fun shapeEndpoints(): Map<String, DoubleArray> {
+        val d = db ?: return emptyMap()
+        val out = HashMap<String, DoubleArray>()
+        d.rawQuery("SELECT shape_id, lat, lon FROM shapes ORDER BY shape_id, seq", null).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val e = out[id]
+                if (e == null) out[id] = doubleArrayOf(c.getDouble(1), c.getDouble(2), c.getDouble(1), c.getDouble(2))
+                else { e[2] = c.getDouble(1); e[3] = c.getDouble(2) }
+            }
+        }
+        return out
+    }
+
+    /** Líneas que usan cada recorrido: shape_id -> números de línea. */
+    fun shapeLineNames(): Map<String, Set<String>> {
+        val d = db ?: return emptyMap()
+        val out = HashMap<String, MutableSet<String>>()
+        d.rawQuery(
+            "SELECT DISTINCT t.shape_id, r.short_name FROM trips t JOIN routes r ON r.route_id = t.route_id WHERE t.shape_id != ''",
+            null,
+        ).use { c -> while (c.moveToNext()) out.getOrPut(c.getString(0)) { HashSet() } += c.getString(1).trim().uppercase() }
+        return out
+    }
+
+    /** Paradas en orden del viaje más largo que usa un recorrido. */
+    fun shapeTripStops(shapeId: String): List<String> {
+        val d = db ?: return emptyList()
+        val trip = d.rawQuery(
+            "SELECT st.trip_id, COUNT(*) c FROM stop_times st JOIN trips t ON t.trip_id = st.trip_id " +
+                "WHERE t.shape_id = ? GROUP BY st.trip_id ORDER BY c DESC LIMIT 1",
+            arrayOf(shapeId),
+        ).use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: return emptyList()
+        val out = ArrayList<String>()
+        d.rawQuery("SELECT stop_id FROM stop_times WHERE trip_id = ? ORDER BY seq", arrayOf(trip)).use { c ->
+            while (c.moveToNext()) out += c.getString(0)
+        }
+        return out
+    }
+
     /** Días con horario cargado (yyyyMMdd). */
     /**
      * Todos los viajes de un día con sus paradas y horas, para el planificador de rutas.

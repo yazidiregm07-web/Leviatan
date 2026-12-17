@@ -89,4 +89,21 @@ class ParsersTest {
         assertEquals(42.005, mid[0], 1e-6)
         assertEquals(line.length, line.locate(42.01, -8.0), 1e-6)
     }
+
+    @Test
+    fun parsesWalkingRoute() {
+        val json = """{"code":"Ok","routes":[{"distance":120.4,"duration":96.3,
+            "geometry":{"coordinates":[[-8.73,42.22],[-8.731,42.221]],"type":"LineString"},
+            "legs":[{"steps":[
+              {"distance":80,"name":"Rúa de Urzaiz","maneuver":{"type":"depart","modifier":"right","location":[-8.73,42.22]}},
+              {"distance":40,"name":"","maneuver":{"type":"turn","modifier":"left","location":[-8.7305,42.2205]}},
+              {"distance":0,"name":"","maneuver":{"type":"arrive","location":[-8.731,42.221]}}]}]}]}"""
+        val w = Walking.parse(json)!!
+        assertEquals(120, w.meters)
+        assertEquals(2, w.points.size)
+        assertEquals(42.22, w.points[0][0], 1e-9)
+        assertEquals("Gira a la izquierda", w.steps[1].text)
+        assertEquals("Has llegado", w.steps[2].text)
+        assertEquals("Sal por Rúa de Urzaiz hacia la derecha", w.steps[0].text)
+    }
 }

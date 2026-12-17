@@ -74,6 +74,7 @@ import app.leviatan.data.TimeMode
 import app.leviatan.data.TransitRepository
 import app.leviatan.data.TripPoint
 import app.leviatan.data.WalkLeg
+import app.leviatan.data.WalkPath
 import app.leviatan.data.isMyLocation
 import app.leviatan.ui.components.LineBadge
 import app.leviatan.ui.components.PlacePickerDialog
@@ -110,6 +111,7 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
     var picking by remember { mutableStateOf<String?>(null) }
     var showTime by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(SortBy.BEST) }
+    var estimatedFrom by remember { mutableStateOf<java.time.LocalDate?>(null) }
 
     LaunchedEffect(req) {
         val dest = req.destination ?: run { error = "Elige a dónde vas"; loading = false; return@LaunchedEffect }
@@ -128,6 +130,7 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
         val today = TransitRepository.today()
         val date = if (req.mode == TimeMode.NOW) today else req.date ?: today
         val time = if (req.mode == TimeMode.NOW) LocalTime.now(TransitRepository.ZONE).toSecondOfDay() else req.minutes * 60
+        estimatedFrom = if (app.repo.isEstimatedDate(date)) app.repo.effectiveDate(date) else null
         runCatching { app.repo.planTrip(origin, destination, date, time, req.mode == TimeMode.ARRIVE) }
             .onSuccess {
                 results = it
@@ -194,6 +197,16 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
             item {
                 AnimatedVisibility(showTime) {
                     TimePanel(req, onChange = { r -> app.trip.update { r } }, onDone = { showTime = false })
+                }
+            }
+            estimatedFrom?.takeIf { !loading }?.let { d ->
+                item {
+                    Text(
+                        "Vitrasa no ha publicado el horario de este día: uso el del ${d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.forLanguageTag("es-ES"))} ${d.dayOfMonth}. Los minutos en directo sí son reales.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    )
                 }
             }
             if (loading) item {
@@ -312,13 +325,24 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
 
     val walkColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb().toLong() and 0xFFFFFFFFL
     var shapes by remember { mutableStateOf<List<RouteShape>>(emptyList()) }
+    var walkPaths by remember { mutableStateOf<Map<WalkLeg, WalkPath>>(emptyMap()) }
     LaunchedEffect(journey) {
-        shapes = journey.legs.map { leg ->
+        suspend fun draw() = journey.legs.map { leg ->
             when (leg) {
-                is WalkLeg -> RouteShape(listOf(doubleArrayOf(leg.from.lat, leg.from.lon), doubleArrayOf(leg.to.lat, leg.to.lon)), walkColor, dashed = true)
+                is WalkLeg -> RouteShape(
+                    walkPaths[leg]?.points ?: listOf(doubleArrayOf(leg.from.lat, leg.from.lon), doubleArrayOf(leg.to.lat, leg.to.lon)),
+                    walkColor, dashed = true,
+                )
                 is BusLeg -> RouteShape(app.repo.legShape(leg), app.repo.lineOfRoute(leg.routeId)?.color ?: 0xFF5E717C)
             }
         }
+        shapes = draw()
+        // Tramos a pie por calles reales (si el servidor responde).
+        val paths = HashMap<WalkLeg, WalkPath>()
+        journey.legs.filterIsInstance<WalkLeg>().forEach { w ->
+            app.walking.route(w.from.lat, w.from.lon, w.to.lat, w.to.lon)?.let { paths[w] = it }
+        }
+        if (paths.isNotEmpty()) { walkPaths = paths; shapes = draw() }
     }
     val legStops = remember(journey) { journey.buses.flatMap { it.stopIds }.distinct().mapNotNull { app.repo.stop(it) } }
     val boardStops = remember(journey) { journey.buses.mapNotNull { b -> b.from.stopId?.let { app.repo.stop(it) } }.distinct() }
@@ -345,7 +369,10 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                     dark = dark,
                     stops = legStops,
                     routes = shapes,
-                    places = listOf(MapPlace(origin.lat, origin.lon, origin.name, tertiary), MapPlace(dest.lat, dest.lon, dest.name, primary)),
+                    places = listOf(MapPlace(origin.lat, origin.lon, origin.name, tertiary), MapPlace(dest.lat, dest.lon, dest.name, primary)) +
+                        journey.buses.map { b ->
+                            MapPlace(b.from.lat, b.from.lon, b.from.name, (app.repo.lineOfRoute(b.routeId)?.color ?: 0xFF5E717C).toInt())
+                        },
                     fitTo = fit,
                     showUserLocation = true,
                     stopLabelsMinZoom = 14f,
@@ -354,11 +381,20 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            if (guiding) GuidanceBanner(journey) { guiding = false }
+            if (guiding) GuidanceBanner(journey, walkPaths) { guiding = false }
             LazyColumn(
                 Modifier.fillMaxWidth().weight(0.6f),
                 contentPadding = PaddingValues(16.dp),
             ) {
+                item {
+                    Text(durationText(journey.duration), fontSize = 34.sp, fontWeight = FontWeight.Black)
+                    Text(
+                        "Sal a las ${clock(journey.depart)} y llegas a las ${clock(journey.arrive)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 12.dp)) {
                         if (!guiding && isToday) Button(onClick = {
@@ -373,15 +409,18 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                             app.prefs.saveTrip(SavedTrip(d.label, o, d))
                             Toast.makeText(context, "Guardado en Mis trayectos", Toast.LENGTH_SHORT).show()
                         }) {
-                            Icon(Icons.Outlined.BookmarkAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Guardar trayecto")
+                            Icon(Icons.Outlined.BookmarkAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Guardar")
                         }
                     }
+                    androidx.compose.material3.TextButton(onClick = {
+                        openGoogleMaps(context, origin, dest, "transit")
+                    }) { Text("Ver este viaje en Google Maps") }
                 }
                 item { StepEndpoint(clock(journey.depart), "Sal de ${origin.name}", MaterialTheme.colorScheme.tertiary) }
                 journey.legs.forEach { leg ->
                     item {
                         when (leg) {
-                            is WalkLeg -> WalkStep(leg)
+                            is WalkLeg -> WalkStepRow(leg, walkPaths[leg])
                             is BusLeg -> BusStep(leg, liveFor(leg, live), onStopClick)
                         }
                     }
@@ -417,22 +456,61 @@ private fun Rail(color: Color, dashed: Boolean) {
 }
 
 @Composable
-private fun WalkStep(leg: WalkLeg) {
+private fun WalkStepRow(leg: WalkLeg, path: WalkPath?) {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    val m = path?.meters ?: leg.meters
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Spacer(Modifier.width(56.dp))
         Rail(MaterialTheme.colorScheme.onSurfaceVariant, dashed = true)
         Spacer(Modifier.width(8.dp))
-        Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Filled.DirectionsWalk, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(6.dp))
-            Text(
-                "Camina ${durationText(leg.end - leg.start)} (${meters(leg.meters)})" +
-                    if (leg.to.stopId != null) " hasta ${leg.to.name}" else "",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Column(Modifier.weight(1f).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.AutoMirrored.Filled.DirectionsWalk, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Camina ${durationText(path?.seconds ?: (leg.end - leg.start))} (${meters(m)})" +
+                        if (leg.to.stopId != null) " hasta ${leg.to.name}" else "",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row {
+                if (path != null && path.steps.size > 1) {
+                    Text(
+                        if (expanded) "Ocultar indicaciones ▲" else "Ver indicaciones ▼",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { expanded = !expanded }.padding(vertical = 4.dp),
+                    )
+                    Spacer(Modifier.width(16.dp))
+                }
+                Text(
+                    "Google Maps",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable { openGoogleMaps(context, leg.from, leg.to, "walking") }.padding(vertical = 4.dp),
+                )
+            }
+            if (expanded && path != null) {
+                path.steps.forEach { st ->
+                    Text(
+                        st.text + if (st.meters > 0) " · ${meters(st.meters)}" else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
+}
+
+/** Abre Google Maps (app o web) con la ruta entre dos puntos. */
+fun openGoogleMaps(context: android.content.Context, from: TripPoint, to: TripPoint, mode: String) {
+    val uri = android.net.Uri.parse(
+        "https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lon}&destination=${to.lat},${to.lon}&travelmode=$mode",
+    )
+    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
 }
 
 @Composable
@@ -493,13 +571,13 @@ private fun BusStep(leg: BusLeg, liveMin: Int?, onStopClick: (String) -> Unit) {
  * qué toca ahora, cuánto falta andando y cuántas paradas quedan para bajarte.
  */
 @Composable
-private fun GuidanceBanner(journey: Journey, onStop: () -> Unit) {
+private fun GuidanceBanner(journey: Journey, walkPaths: Map<WalkLeg, WalkPath>, onStop: () -> Unit) {
     val app = LeviatanApp.instance
     var text by remember { mutableStateOf("Buscando tu ubicación…") }
     var sub by remember { mutableStateOf("") }
     LaunchedEffect(journey) {
         app.location.updates().collect { loc ->
-            val g = guidanceFor(journey, loc.latitude, loc.longitude, LocalTime.now(TransitRepository.ZONE).toSecondOfDay())
+            val g = guidanceFor(journey, loc.latitude, loc.longitude, LocalTime.now(TransitRepository.ZONE).toSecondOfDay(), walkPaths)
             text = g.first; sub = g.second
         }
     }
@@ -517,7 +595,7 @@ private fun GuidanceBanner(journey: Journey, onStop: () -> Unit) {
 }
 
 /** Qué toca hacer ahora según dónde estás. Devuelve (título, detalle). */
-fun guidanceFor(j: Journey, lat: Double, lon: Double, nowSec: Int): Pair<String, String> {
+fun guidanceFor(j: Journey, lat: Double, lon: Double, nowSec: Int, walkPaths: Map<WalkLeg, WalkPath> = emptyMap()): Pair<String, String> {
     fun dist(p: TripPoint) = TransitRepository.distanceMeters(lat, lon, p.lat, p.lon).roundToInt()
     // ¿Vas en un bus? Si estás cerca de su recorrido después de subir.
     for (leg in j.buses.asReversed()) {
@@ -540,6 +618,20 @@ fun guidanceFor(j: Journey, lat: Double, lon: Double, nowSec: Int): Pair<String,
     return when (next) {
         is WalkLeg -> {
             val d = dist(next.to)
+            // Indicación de calle: la siguiente maniobra por delante de ti.
+            val path = walkPaths[next]
+            if (path != null && path.steps.size > 1 && d >= 40) {
+                val idx = path.steps.indices.minBy {
+                    TransitRepository.distanceMeters(lat, lon, path.steps[it].lat, path.steps[it].lon)
+                }
+                val atStep = TransitRepository.distanceMeters(lat, lon, path.steps[idx].lat, path.steps[idx].lon)
+                val nextIdx = if (atStep < 20) idx + 1 else idx
+                path.steps.getOrNull(nextIdx)?.let { st ->
+                    val toStep = TransitRepository.distanceMeters(lat, lon, st.lat, st.lon).roundToInt()
+                    return (if (toStep < 15) st.text else "En ${meters(toStep)}, ${st.text.replaceFirstChar { it.lowercase() }}") to
+                        "Hasta ${next.to.name}: ${meters(d)}"
+                }
+            }
             if (next === j.legs.last()) (if (d < 40) "Has llegado" to next.to.name else "Camina hasta ${next.to.name}" to "${meters(d)} · llegas hacia las ${clock(next.end)}")
             else {
                 val bus = j.legs.getOrNull(j.legs.indexOf(next) + 1) as? BusLeg

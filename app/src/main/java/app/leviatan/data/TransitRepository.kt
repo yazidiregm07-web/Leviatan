@@ -78,6 +78,7 @@ class TransitRepository(
         stopsById = all.associateBy { it.id }
         searchIndex = all.map { it to normalize(it.name) }
         _stops.value = all
+        availableDates = store.serviceDates().mapNotNull { runCatching { LocalDate.parse(it.toString(), DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }.sorted()
         _status.update { it.copy(loaded = all.isNotEmpty(), validUntil = store.lastServiceDate()) }
     }
 
@@ -130,6 +131,35 @@ class TransitRepository(
         }
     }
 
+    // ------------------------------------------------------------ días con horario
+
+    @Volatile private var availableDates: List<LocalDate> = emptyList()
+
+    /**
+     * Día del GTFS que se usa para [date]. Vitrasa a veces publica el horario empezando
+     * mañana (sin el día de hoy): entonces se usa el día publicado más parecido
+     * (mismo tipo: laborable, sábado o domingo; evitando Nochebuena, Nochevieja y Reyes).
+     */
+    fun effectiveDate(date: LocalDate): LocalDate {
+        val av = availableDates
+        if (av.isEmpty() || date in av) return date
+        fun type(d: LocalDate) = when (d.dayOfWeek) {
+            java.time.DayOfWeek.SATURDAY -> 1
+            java.time.DayOfWeek.SUNDAY -> 2
+            else -> 0
+        }
+        fun special(d: LocalDate) = (d.monthValue == 12 && (d.dayOfMonth == 24 || d.dayOfMonth == 31)) ||
+            (d.monthValue == 1 && d.dayOfMonth == 5)
+        fun dist(d: LocalDate) = kotlin.math.abs(d.toEpochDay() - date.toEpochDay())
+        val sameType = av.filter { type(it) == type(date) }
+        return sameType.filter { !special(it) || special(date) }.minByOrNull(::dist)
+            ?: sameType.minByOrNull(::dist)
+            ?: av.minBy(::dist)
+    }
+
+    /** true si para [date] se usa el horario de otro día (estimado). */
+    fun isEstimatedDate(date: LocalDate): Boolean = availableDates.isNotEmpty() && date !in availableDates
+
     // ------------------------------------------------------------ consultas
 
     fun stop(id: String): Stop? = stopsById[id]
@@ -160,19 +190,21 @@ class TransitRepository(
 
     /** Horas de paso (segundos desde medianoche) de una línea por una parada en [date]. */
     suspend fun lineTimes(routeId: String, direction: Int, stopId: String, date: LocalDate): List<Int> =
-        withContext(Dispatchers.IO) { store.lineTimesAtStop(routeId, direction, stopId, date.toInt()) }
+        withContext(Dispatchers.IO) { store.lineTimesAtStop(routeId, direction, stopId, effectiveDate(date).toInt()) }
 
     /** Días con horario cargado. */
     suspend fun serviceDates(): List<LocalDate> = withContext(Dispatchers.IO) {
-        store.serviceDates().mapNotNull { runCatching { LocalDate.parse(it.toString(), DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
+        // Hoy siempre está (si falta en el GTFS se usa un día equivalente).
+        val av = availableDates
+        if (av.isEmpty()) av else (av + today()).distinct().sorted()
     }
 
     /** Todas las salidas de una parada en un día, de 00:00 a 23:59 (incluye las de madrugada del día anterior). */
     suspend fun stopDay(stop: Stop, date: LocalDate): List<ScheduledDeparture> = withContext(Dispatchers.IO) {
         store.departures(
             stopId = stop.id,
-            date = date.toInt(),
-            yesterday = date.minusDays(1).toInt(),
+            date = effectiveDate(date).toInt(),
+            yesterday = effectiveDate(date.minusDays(1)).toInt(),
             fromSec = 0,
             toSec = 86_399,
             limit = 5000,
@@ -199,27 +231,81 @@ class TransitRepository(
     suspend fun approachingBuses(stop: Stop, arrivals: List<LiveArrival>): Pair<List<BusPosition>, List<RouteShape>> =
         withContext(Dispatchers.IO) {
             val buses = ArrayList<BusPosition>()
-            val shapes = LinkedHashMap<String, RouteShape>()
+            val shapes = ArrayList<RouteShape>()
             for (a in arrivals.filter { it.meters >= 0 }) {
-                val candidates = store.shapesThroughStop(stop.id, a.line)
-                val head = normalize(a.headsign)
-                val pick = candidates.firstOrNull { (_, h, _) ->
-                    val n = normalize(h); n.isNotEmpty() && head.isNotEmpty() && (n.contains(head) || head.contains(n))
-                } ?: candidates.firstOrNull() ?: continue
-                val poly = polyline(pick.first) ?: continue
-                val at = poly.locate(stop.lat, stop.lon)
-                // Si los metros no caben en el recorrido, el bus aún está en el viaje anterior: no lo pintamos.
-                if (at - a.meters < -100) continue
-                val p = poly.pointAt(at - a.meters)
-                buses += BusPosition(p[0], p[1], a.line, a.headsign, a.minutes, at - a.meters)
-                val color = line(a.line)?.color ?: 0xFF5E717C
-                // Solo el tramo que le queda al bus hasta la parada (más un poco antes).
-                val from = (at - a.meters - 300).coerceAtLeast(0.0)
-                val segment = poly.points.indices.filter { poly.cumulative[it] in from..at }.map { poly.points[it] }
-                shapes.putIfAbsent(pick.first + a.line, RouteShape(segment, color))
+                val t = arrivalTrack(stop, a) ?: continue
+                t.bus?.let { buses += it }
+                if (t.approach.size >= 2) shapes += RouteShape(t.approach, t.color)
             }
-            buses to shapes.values.toList()
+            buses to shapes
         }
+
+    @Volatile private var endpoints: Map<String, DoubleArray>? = null
+    @Volatile private var shapeLines: Map<String, Set<String>>? = null
+
+    /**
+     * Sitúa en el mapa un bus del directo: retrocede por su recorrido los metros que faltan.
+     * Si no caben (el bus aún hace el viaje anterior), sigue hacia atrás por el recorrido
+     * de la misma línea que termina donde empieza este.
+     */
+    suspend fun arrivalTrack(stop: Stop, a: LiveArrival): ArrivalTrack? = withContext(Dispatchers.IO) {
+        val candidates = store.shapesThroughStop(stop.id, a.line)
+        val head = normalize(a.headsign)
+        val pick = candidates.firstOrNull { (_, h, _) ->
+            val n = normalize(h); n.isNotEmpty() && head.isNotEmpty() && (n.contains(head) || head.contains(n))
+        } ?: candidates.firstOrNull() ?: return@withContext null
+        val poly = polyline(pick.first) ?: return@withContext null
+        val color = line(a.line)?.color ?: 0xFF5E717C
+        val at = poly.locate(stop.lat, stop.lon)
+        val ahead = buildList {
+            add(poly.pointAt(at))
+            for (i in poly.points.indices) if (poly.cumulative[i] > at) add(poly.points[i])
+        }
+        val next = store.shapeTripStops(pick.first).let { ids ->
+            val i = ids.indexOf(stop.id)
+            (if (i >= 0) ids.drop(i) else listOf(stop.id)).mapNotNull { stopsById[it] }
+        }
+        val meters = a.meters.coerceAtLeast(0).toDouble()
+        var bus: BusPosition? = null
+        val approach = ArrayList<DoubleArray>()
+        if (at - meters >= -100) {
+            val from = (at - meters).coerceAtLeast(0.0)
+            val p = poly.pointAt(from)
+            bus = BusPosition(p[0], p[1], a.line, a.headsign, a.minutes, from)
+            approach += p
+            for (i in poly.points.indices) if (poly.cumulative[i] in from..at) approach += poly.points[i]
+            approach += poly.pointAt(at)
+        } else {
+            val prev = previousShape(pick.first, a.line)
+            val left = meters - at
+            if (prev != null && left <= prev.length) {
+                val from = prev.length - left
+                val p = prev.pointAt(from)
+                bus = BusPosition(p[0], p[1], a.line, a.headsign, a.minutes, -left)
+                approach += p
+                for (i in prev.points.indices) if (prev.cumulative[i] > from) approach += prev.points[i]
+            }
+            for (i in poly.points.indices) if (poly.cumulative[i] <= at) approach += poly.points[i]
+            approach += poly.pointAt(at)
+        }
+        ArrivalTrack(bus, approach, ahead, color, next)
+    }
+
+    /** Recorrido de la misma línea (o de su pareja, C3i/C3d) que acaba donde empieza [shapeId]. */
+    private fun previousShape(shapeId: String, lineShort: String): Polyline? {
+        val ends = endpoints ?: store.shapeEndpoints().also { endpoints = it }
+        val names = shapeLines ?: store.shapeLineNames().also { shapeLines = it }
+        val start = ends[shapeId] ?: return null
+        val wanted = lineShort.trim().uppercase()
+        val family = wanted.takeWhile { it.isLetterOrDigit() }.trimEnd('I', 'D').ifEmpty { wanted }
+        val near = ends.filter { (id, e) ->
+            id != shapeId && distanceMeters(e[2], e[3], start[0], start[1]) < 400
+        }.keys
+        val best = near.firstOrNull { wanted in names[it].orEmpty() }
+            ?: near.firstOrNull { id -> names[id].orEmpty().any { it.startsWith(family) } }
+            ?: return null
+        return polyline(best)
+    }
 
     /**
      * Buses de una línea y sentido: pregunta el directo en varias paradas repartidas por el
@@ -261,10 +347,12 @@ class TransitRepository(
 
     /** Planificador con los viajes de [date] (y los de la víspera que pasan de medianoche). */
     private suspend fun routerFor(date: LocalDate): Router = routerMutex.withLock {
-        val key = date.toInt()
+        val day = effectiveDate(date)
+        val prev = effectiveDate(date.minusDays(1))
+        val key = day.toInt() * 31 + prev.dayOfMonth
         routerCache?.takeIf { it.first == key }?.second ?: withContext(Dispatchers.Default) {
-            val trips = store.tripsForDate(key) +
-                store.tripsForDate(date.minusDays(1).toInt(), offset = -86_400, minTime = 0)
+            val trips = store.tripsForDate(day.toInt()) +
+                store.tripsForDate(prev.toInt(), offset = -86_400, minTime = 0)
             Router(_stops.value, trips)
         }.also { routerCache = key to it }
     }
@@ -301,8 +389,8 @@ class TransitRepository(
         val sec = now.toLocalTime().toSecondOfDay()
         store.departures(
             stopId = stop.id,
-            date = date.format(DateTimeFormatter.BASIC_ISO_DATE).toInt(),
-            yesterday = date.minusDays(1).format(DateTimeFormatter.BASIC_ISO_DATE).toInt(),
+            date = effectiveDate(date).toInt(),
+            yesterday = effectiveDate(date.minusDays(1)).toInt(),
             fromSec = sec - 60,
             toSec = sec + minutes * 60,
         )

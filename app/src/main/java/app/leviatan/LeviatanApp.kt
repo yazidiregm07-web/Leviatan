@@ -20,6 +20,7 @@ class LeviatanApp : Application() {
         private set
     val geocoder = app.leviatan.data.Geocoder()
     val trip = app.leviatan.data.TripState()
+    val walking = app.leviatan.data.Walking()
 
     val appScope = CoroutineScope(SupervisorJob())
 
