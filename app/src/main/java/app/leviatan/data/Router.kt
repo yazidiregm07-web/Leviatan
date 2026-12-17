@@ -32,6 +32,8 @@ data class WalkLeg(
     override val start: Int,
     override val end: Int,
     val meters: Int,
+    /** Camino real por calles (si ya se pidió al servidor). */
+    val path: WalkPath? = null,
 ) : Leg
 
 data class BusLeg(
@@ -48,7 +50,11 @@ data class BusLeg(
     val times: List<Int>,
 ) : Leg
 
-data class Journey(val legs: List<Leg>) {
+data class Journey(
+    val legs: List<Leg>,
+    /** Algún trasbordo queda demasiado justo andando por calles reales. */
+    val tightTransfer: Boolean = false,
+) {
     val depart: Int get() = legs.first().start
     val arrive: Int get() = legs.last().end
     val duration: Int get() = arrive - depart

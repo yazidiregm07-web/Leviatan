@@ -363,6 +363,39 @@ class TransitRepository(
         return withContext(Dispatchers.Default) { router.plan(origin, destination, time, arriveBy) }
     }
 
+    /**
+     * Ajusta los tramos a pie con la distancia real por calles (OSRM): la salida de casa,
+     * los trasbordos y la llegada. Si un trasbordo ya no da tiempo, lo marca.
+     */
+    suspend fun refineWalking(j: Journey, walking: Walking): Journey = coroutineScope {
+        val paths = j.legs.map { leg ->
+            async { (leg as? WalkLeg)?.let { walking.route(it.from.lat, it.from.lon, it.to.lat, it.to.lon) } }
+        }.map { it.await() }
+        var tight = false
+        val legs = j.legs.toMutableList()
+        for (i in legs.indices) {
+            val w = legs[i] as? WalkLeg ?: continue
+            val p = paths[i] ?: continue
+            val secs = p.seconds.coerceAtLeast(30)
+            legs[i] = when {
+                // Primer tramo: sales justo a tiempo para el bus.
+                i == 0 && legs.size > 1 -> w.copy(start = legs[1].start - secs - Router.BOARD_MARGIN, end = legs[1].start - Router.BOARD_MARGIN, meters = p.meters, path = p)
+                // Último tramo: llegas cuando llegas andando.
+                i == legs.lastIndex -> w.copy(end = w.start + secs, meters = p.meters, path = p)
+                else -> {
+                    val next = legs.getOrNull(i + 1)
+                    if (next != null && w.start + secs > next.start) tight = true
+                    w.copy(end = minOf(w.start + secs, next?.start ?: Int.MAX_VALUE), meters = p.meters, path = p)
+                }
+            }
+        }
+        if (legs.size == 1 && legs[0] is WalkLeg) {
+            val w = legs[0] as WalkLeg
+            paths[0]?.let { legs[0] = w.copy(end = w.start + it.seconds, meters = it.meters, path = it) }
+        }
+        Journey(legs, tight)
+    }
+
     /** Trozo del recorrido de un bus entre dos paradas, para dibujarlo. */
     suspend fun legShape(leg: BusLeg): List<DoubleArray> = withContext(Dispatchers.IO) {
         val stopsOf = leg.stopIds.mapNotNull { stopsById[it] }

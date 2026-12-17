@@ -72,6 +72,7 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ Primer paso de la guía: botón **Empezar** que sigue tu posición y dice qué toca (camina hasta X, espera el 10, quedan 3 paradas, bájate en la próxima) mientras la pantalla está abierta
 - ✅ Mapa pintado con los colores del tema (opción «Clásico» en Ajustes)
 - ✅ (v0.6.0) Tramos a pie por calles reales (OSRM de OpenStreetMap) con indicaciones (sin Google: todo OpenStreetMap + MapLibre)
+- ✅ (v0.7.0) Tiempos a pie de cada ruta con la distancia real por calles (avisa si un trasbordo queda justo) y guía midiendo a lo largo de la calle
 - ✅ (v0.6.0) Si Vitrasa publica el horario sin el día de hoy, se usa el de un día equivalente (con aviso)
 - ✅ (v0.6.0) En la parada, tocar un bus abre por dónde viene (mapa), cuándo llega y su recorrido desde tu parada
 

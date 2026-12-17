@@ -85,6 +85,7 @@ import app.leviatan.ui.map.TransitMap
 import app.leviatan.ui.lists.rememberLive
 import java.time.LocalTime
 import kotlin.math.roundToInt
+import kotlinx.coroutines.async
 
 private enum class SortBy(val label: String) { BEST("Mejores"), TRANSFERS("Menos trasbordos"), WALK("Andar menos") }
 
@@ -132,7 +133,13 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
         val time = if (req.mode == TimeMode.NOW) LocalTime.now(TransitRepository.ZONE).toSecondOfDay() else req.minutes * 60
         estimatedFrom = if (app.repo.isEstimatedDate(date)) app.repo.effectiveDate(date) else null
         runCatching { app.repo.planTrip(origin, destination, date, time, req.mode == TimeMode.ARRIVE) }
-            .onSuccess {
+            .onSuccess { raw ->
+                // Tiempos a pie por calles reales (si el servidor responde en unos segundos).
+                val it = kotlinx.coroutines.withTimeoutOrNull(8000) {
+                    kotlinx.coroutines.coroutineScope {
+                        raw.map { j -> async { runCatching { app.repo.refineWalking(j, app.walking) }.getOrDefault(j) } }.map { d -> d.await() }
+                    }
+                } ?: raw
                 results = it
                 app.trip.results = it; app.trip.resultsDate = date
                 app.trip.resultsOrigin = origin; app.trip.resultsDestination = destination
@@ -285,6 +292,7 @@ private fun JourneyCard(j: Journey, live: Map<String, List<LiveArrival>?>?, onCl
                     )
                     if (liveMin != null) LiveTag(liveMin)
                 }
+                if (j.tightTransfer) Text("⚠ Trasbordo muy justo andando", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 Text(
                     buildString {
                         append(if (j.transfers == 0) "Sin trasbordos" else if (j.transfers == 1) "1 trasbordo" else "${j.transfers} trasbordos")
@@ -330,7 +338,7 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
         suspend fun draw() = journey.legs.map { leg ->
             when (leg) {
                 is WalkLeg -> RouteShape(
-                    walkPaths[leg]?.points ?: listOf(doubleArrayOf(leg.from.lat, leg.from.lon), doubleArrayOf(leg.to.lat, leg.to.lon)),
+                    (leg.path ?: walkPaths[leg])?.points ?: listOf(doubleArrayOf(leg.from.lat, leg.from.lon), doubleArrayOf(leg.to.lat, leg.to.lon)),
                     walkColor, dashed = true,
                 )
                 is BusLeg -> RouteShape(app.repo.legShape(leg), app.repo.lineOfRoute(leg.routeId)?.color ?: 0xFF5E717C)
@@ -340,7 +348,7 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
         // Tramos a pie por calles reales (si el servidor responde).
         val paths = HashMap<WalkLeg, WalkPath>()
         journey.legs.filterIsInstance<WalkLeg>().forEach { w ->
-            app.walking.route(w.from.lat, w.from.lon, w.to.lat, w.to.lon)?.let { paths[w] = it }
+            (w.path ?: app.walking.route(w.from.lat, w.from.lon, w.to.lat, w.to.lon))?.let { paths[w] = it }
         }
         if (paths.isNotEmpty()) { walkPaths = paths; shapes = draw() }
     }
@@ -600,17 +608,17 @@ fun guidanceFor(j: Journey, lat: Double, lon: Double, nowSec: Int, walkPaths: Ma
         is WalkLeg -> {
             val d = dist(next.to)
             // Indicación de calle: la siguiente maniobra por delante de ti.
-            val path = walkPaths[next]
-            if (path != null && path.steps.size > 1 && d >= 40) {
-                val idx = path.steps.indices.minBy {
-                    TransitRepository.distanceMeters(lat, lon, path.steps[it].lat, path.steps[it].lon)
-                }
-                val atStep = TransitRepository.distanceMeters(lat, lon, path.steps[idx].lat, path.steps[idx].lon)
-                val nextIdx = if (atStep < 20) idx + 1 else idx
-                path.steps.getOrNull(nextIdx)?.let { st ->
-                    val toStep = TransitRepository.distanceMeters(lat, lon, st.lat, st.lon).roundToInt()
+            val path = next.path ?: walkPaths[next]
+            if (path != null && path.steps.size > 1 && path.points.size >= 2 && d >= 30) {
+                // Tu posición pegada al camino: se mide todo a lo largo de las calles.
+                val line = app.leviatan.data.Polyline(path.points)
+                val me = line.locate(lat, lon)
+                val left = (line.length - me).roundToInt()
+                val st = path.steps.drop(1).firstOrNull { line.locateAfter(it.lat, it.lon, 0.0) > me + 8 }
+                if (st != null) {
+                    val toStep = (line.locate(st.lat, st.lon) - me).roundToInt().coerceAtLeast(0)
                     return (if (toStep < 15) st.text else "En ${meters(toStep)}, ${st.text.replaceFirstChar { it.lowercase() }}") to
-                        "Hasta ${next.to.name}: ${meters(d)}"
+                        "Hasta ${next.to.name}: ${meters(left)}"
                 }
             }
             if (next === j.legs.last()) (if (d < 40) "Has llegado" to next.to.name else "Camina hasta ${next.to.name}" to "${meters(d)} · llegas hacia las ${clock(next.end)}")
