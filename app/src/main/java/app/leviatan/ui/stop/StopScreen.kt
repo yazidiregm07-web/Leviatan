@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CloudOff
@@ -87,7 +88,7 @@ private fun lineRank(short: String): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StopScreen(stopId: String, onBack: () -> Unit) {
+fun StopScreen(stopId: String, onBack: () -> Unit, onOpenMap: () -> Unit) {
     val vm: StopViewModel = viewModel(key = stopId) { StopViewModel(stopId) }
     val state by vm.state.collectAsStateWithLifecycle()
     val favorites by LeviatanApp.instance.prefs.favorites.collectAsStateWithLifecycle()
@@ -132,6 +133,7 @@ fun StopScreen(stopId: String, onBack: () -> Unit) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") }
                 },
                 actions = {
+                    IconButton(onClick = onOpenMap) { Icon(Icons.Filled.Map, "Ver buses en el mapa") }
                     IconButton(onClick = { vm.refresh() }) { Icon(Icons.Filled.Refresh, "Actualizar") }
                     IconButton(onClick = { LeviatanApp.instance.prefs.toggleFavorite(stopId) }) {
                         Icon(
@@ -191,6 +193,16 @@ fun StopScreen(stopId: String, onBack: () -> Unit) {
                             if (i > 0) HorizontalDivider(Modifier.padding(start = 72.dp))
                             ArrivalRow(a, state.liveAt ?: now, now)
                         }
+                    }
+                }
+            }
+
+            if (state.live.any { it.meters >= 0 }) {
+                item {
+                    androidx.compose.material3.FilledTonalButton(onClick = onOpenMap, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Map, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Ver los buses acercándose en el mapa")
                     }
                 }
             }

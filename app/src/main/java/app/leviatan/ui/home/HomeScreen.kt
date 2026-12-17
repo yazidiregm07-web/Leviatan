@@ -44,7 +44,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.LeviatanApp
 import app.leviatan.data.TransitRepository
 import app.leviatan.ui.components.SectionHeader
-import app.leviatan.ui.components.StopPickerDialog
 import app.leviatan.ui.components.formatDistance
 import app.leviatan.ui.components.longDate
 import app.leviatan.ui.lists.StopCard
@@ -54,7 +53,7 @@ import java.time.LocalTime
 
 /** Pestaña Ir a: lo que más usas, de un vistazo. */
 @Composable
-fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit) {
+fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPlace: (String) -> Unit) {
     val app = LeviatanApp.instance
     val all by app.repo.stops.collectAsStateWithLifecycle()
     val favorites by app.prefs.favorites.collectAsStateWithLifecycle()
@@ -65,7 +64,6 @@ fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit) {
     val closest = nearby.stops?.firstOrNull()
     val liveStops = remember(favStops, closest) { (favStops + listOfNotNull(closest?.first)).distinctBy { it.id } }
     val live = rememberLive(liveStops)
-    var picking by remember { mutableStateOf<String?>(null) }
 
     val hour = LocalTime.now(TransitRepository.ZONE).hour
     val greeting = when (hour) {
@@ -97,12 +95,8 @@ fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Shortcut(Icons.Outlined.MyLocation, "Cerca de ti", onOpenStops)
-                Shortcut(Icons.Outlined.Home, if (home == null) "Guardar Casa" else "Casa") {
-                    home?.let(onStopClick) ?: run { picking = "home" }
-                }
-                Shortcut(Icons.Outlined.Work, if (work == null) "Guardar Trabajo" else "Trabajo") {
-                    work?.let(onStopClick) ?: run { picking = "work" }
-                }
+                Shortcut(Icons.Outlined.Home, if (home == null) "Guardar Casa" else "Casa") { onOpenPlace("home") }
+                Shortcut(Icons.Outlined.Work, if (work == null) "Guardar Trabajo" else "Trabajo") { onOpenPlace("work") }
             }
         }
 
@@ -118,7 +112,6 @@ fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit) {
                     showLive = true,
                     live = live[s.id],
                     liveLoaded = live.containsKey(s.id),
-                    label = when (s.id) { home -> "Casa"; work -> "Trabajo"; else -> null },
                 )
             }
         }
@@ -145,11 +138,6 @@ fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit) {
                 )
             }
         }
-    }
-
-    when (picking) {
-        "home" -> StopPickerDialog("Parada de Casa", { picking = null }, { app.prefs.setHome(it.id); picking = null })
-        "work" -> StopPickerDialog("Parada de Trabajo", { picking = null }, { app.prefs.setWork(it.id); picking = null })
     }
 }
 

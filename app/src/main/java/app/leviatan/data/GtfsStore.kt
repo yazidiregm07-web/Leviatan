@@ -29,6 +29,14 @@ class GtfsStore(context: Context) {
 
     val isLoaded: Boolean get() = db != null
 
+    /** false si la base de datos es de una versión antigua sin recorridos: hay que reimportar. */
+    val isCurrentSchema: Boolean
+        get() = db?.let { d ->
+            runCatching {
+                d.rawQuery("SELECT COUNT(*) FROM shapes", null).use { it.moveToFirst() && it.getInt(0) > 0 }
+            }.getOrDefault(false)
+        } ?: false
+
     private fun open() {
         db = if (dbFile.exists()) {
             runCatching {
@@ -68,6 +76,7 @@ class GtfsStore(context: Context) {
                             "stop_times.txt" -> importStopTimes(out, CsvReader(reader))
                             "calendar_dates.txt" -> importCalendarDates(out, CsvReader(reader))
                             "calendar.txt" -> importCalendar(out, CsvReader(reader))
+                            "shapes.txt" -> importShapes(out, CsvReader(reader))
                         }
                     }
                 }
@@ -80,6 +89,7 @@ class GtfsStore(context: Context) {
                 out.execSQL("CREATE INDEX idx_st_trip ON stop_times(trip_id, seq)")
                 out.execSQL("CREATE INDEX idx_sd_date ON service_dates(date)")
                 out.execSQL("CREATE INDEX idx_sl_stop ON stop_lines(stop_id)")
+                out.execSQL("CREATE INDEX idx_shapes ON shapes(shape_id, seq)")
                 out.setTransactionSuccessful()
             } finally {
                 out.endTransaction()
@@ -106,6 +116,7 @@ class GtfsStore(context: Context) {
         d.execSQL("CREATE TABLE stop_times(trip_id TEXT, stop_id TEXT, seq INTEGER, arr INTEGER, dep INTEGER)")
         d.execSQL("CREATE TABLE service_dates(service_id TEXT, date INTEGER)")
         d.execSQL("CREATE TABLE stop_lines(stop_id TEXT, route_id TEXT)")
+        d.execSQL("CREATE TABLE shapes(shape_id TEXT, seq INTEGER, lat REAL, lon REAL)")
     }
 
     private fun importStops(d: SQLiteDatabase, csv: CsvReader) {
@@ -181,6 +192,19 @@ class GtfsStore(context: Context) {
             val date = r.getOrNull(iDate)?.toLongOrNull() ?: return@forEachRow
             val stmt = if (r.getOrNull(iType) == "2") del else add
             stmt.bindString(1, service); stmt.bindLong(2, date); stmt.execute()
+        }
+    }
+
+    private fun importShapes(d: SQLiteDatabase, csv: CsvReader) {
+        val iId = csv.index("shape_id"); val iLat = csv.index("shape_pt_lat")
+        val iLon = csv.index("shape_pt_lon"); val iSeq = csv.index("shape_pt_sequence")
+        val st = d.compileStatement("INSERT INTO shapes VALUES(?,?,?,?)")
+        csv.forEachRow { r ->
+            st.bindString(1, r.getOrNull(iId) ?: return@forEachRow)
+            st.bindLong(2, r.getOrNull(iSeq)?.toLongOrNull() ?: 0)
+            st.bindDouble(3, r.getOrNull(iLat)?.toDoubleOrNull() ?: return@forEachRow)
+            st.bindDouble(4, r.getOrNull(iLon)?.toDoubleOrNull() ?: return@forEachRow)
+            st.executeInsert()
         }
     }
 
@@ -328,6 +352,43 @@ class GtfsStore(context: Context) {
                 "WHERE t.route_id = ? AND t.direction = ? GROUP BY st.stop_id ORDER BY COUNT(*) DESC, MIN(st.seq) LIMIT 1",
             arrayOf(routeId, direction.toString()),
         ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }
+
+    /** Puntos (lat, lon) de un recorrido en orden. */
+    fun shape(shapeId: String): List<DoubleArray> {
+        val d = db ?: return emptyList()
+        val out = ArrayList<DoubleArray>()
+        d.rawQuery("SELECT lat, lon FROM shapes WHERE shape_id = ? ORDER BY seq", arrayOf(shapeId)).use { c ->
+            while (c.moveToNext()) out += doubleArrayOf(c.getDouble(0), c.getDouble(1))
+        }
+        return out
+    }
+
+    /** Recorrido más usado de una línea y sentido. */
+    fun mainShapeId(routeId: String, direction: Int): String? {
+        val d = db ?: return null
+        return d.rawQuery(
+            "SELECT shape_id FROM trips WHERE route_id = ? AND direction = ? AND shape_id != '' " +
+                "GROUP BY shape_id ORDER BY COUNT(*) DESC LIMIT 1",
+            arrayOf(routeId, direction.toString()),
+        ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }
+
+    /**
+     * Recorridos que pasan por una parada para una línea (por nombre corto), con su destino:
+     * lista de (shape_id, headsign, nº de viajes), más usados primero.
+     */
+    fun shapesThroughStop(stopId: String, lineShort: String): List<Triple<String, String, Int>> {
+        val d = db ?: return emptyList()
+        val out = ArrayList<Triple<String, String, Int>>()
+        d.rawQuery(
+            "SELECT t.shape_id, t.headsign, COUNT(*) c FROM stop_times st JOIN trips t ON t.trip_id = st.trip_id " +
+                "JOIN routes r ON r.route_id = t.route_id " +
+                "WHERE st.stop_id = ? AND UPPER(TRIM(r.short_name)) = ? AND t.shape_id != '' " +
+                "GROUP BY t.shape_id, t.headsign ORDER BY c DESC",
+            arrayOf(stopId, lineShort.trim().uppercase()),
+        ).use { c -> while (c.moveToNext()) out += Triple(c.getString(0), c.getString(1), c.getInt(2)) }
+        return out
     }
 
     /** Días con horario cargado (yyyyMMdd). */

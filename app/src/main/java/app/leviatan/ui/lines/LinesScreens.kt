@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import app.leviatan.LeviatanApp
 import app.leviatan.data.LineInfo
 import app.leviatan.data.Stop
@@ -154,7 +155,7 @@ fun prettyName(s: String): String =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LineScreen(routeId: String, onBack: () -> Unit, onStopClick: (String) -> Unit) {
+fun LineScreen(routeId: String, dark: Boolean, onBack: () -> Unit, onStopClick: (String) -> Unit) {
     val repo = LeviatanApp.instance.repo
     val info = remember(routeId) { repo.lineById(routeId) }
     if (info == null) {
@@ -204,13 +205,15 @@ fun LineScreen(routeId: String, onBack: () -> Unit, onStopClick: (String) -> Uni
             }
             PrimaryTabRow(selectedTabIndex = tab) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Paradas") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Horario") })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Mapa") })
+                Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Horario") })
             }
             val list = stops
             when {
                 list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 list.isEmpty() -> EmptyState("Sin paradas para este sentido")
                 tab == 0 -> LineStopsList(list, Color(info.line.color), onStopClick)
+                tab == 1 -> LineMap(info, dir, list, dark, onStopClick)
                 else -> LineTimetable(info, dir, list)
             }
         }
@@ -321,6 +324,56 @@ private fun LineTimetable(info: LineInfo, dir: Int, stops: List<Stop>) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** Recorrido de la línea con sus paradas y los buses (posición estimada, cada 30 s). */
+@Composable
+private fun LineMap(info: LineInfo, dir: Int, stops: List<Stop>, dark: Boolean, onStopClick: (String) -> Unit) {
+    val repo = LeviatanApp.instance.repo
+    var shape by remember(dir) { mutableStateOf<app.leviatan.data.RouteShape?>(null) }
+    var buses by remember(dir) { mutableStateOf<List<app.leviatan.data.BusPosition>>(emptyList()) }
+    var loading by remember(dir) { mutableStateOf(true) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(info.line.id, dir) {
+        shape = repo.lineShape(info.line.id, dir)
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                buses = repo.lineBuses(info.line.id, dir, stops)
+                loading = false
+                kotlinx.coroutines.delay(30_000)
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        app.leviatan.ui.map.TransitMap(
+            dark = dark,
+            stops = stops,
+            routes = listOfNotNull(shape),
+            buses = buses,
+            fitTo = shape?.points ?: stops.map { doubleArrayOf(it.lat, it.lon) },
+            showUserLocation = true,
+            stopLabelsMinZoom = 14.5f,
+            onStopClick = onStopClick,
+            modifier = Modifier.fillMaxSize(),
+        )
+        androidx.compose.material3.Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+            shadowElevation = 4.dp,
+            modifier = Modifier.align(Alignment.TopCenter).padding(12.dp),
+        ) {
+            Text(
+                when {
+                    loading -> "Buscando buses…"
+                    buses.isEmpty() -> "Ningún bus de esta línea en camino"
+                    buses.size == 1 -> "1 bus en ruta · posición estimada"
+                    else -> "${buses.size} buses en ruta · posición estimada"
+                },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }

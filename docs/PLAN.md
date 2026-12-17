@@ -54,22 +54,26 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ **Ajustes** por secciones: tema, apariencia, estilo de parada (*Completo* o *Minimalista*), margen del aviso de tu bus, Casa y Trabajo, ubicación, horarios cargados, fuentes de datos
 - ✅ **Copia de seguridad (JSON):** exportar e importar favoritas, Casa, Trabajo y tema
 
-### Fase 2 · Líneas y buses en el mapa
-- Detalle de línea: recorrido en el mapa, paradas en orden y horarios
-- Selector rápido de sentido, mostrando siempre el destino final
-- Buses moviéndose sobre el trazado (posición estimada con los metros del directo)
-- Ver las líneas que pasan por una parada desde el mapa
+### Fase 2 · Líneas y buses en el mapa ✅
+- ✅ Recorridos reales de cada línea (trazados del GTFS) guardados en el móvil
+- ✅ Detalle de línea con pestaña **Mapa**: recorrido, paradas y buses moviéndose (posición estimada con los metros del directo, cada 30 s)
+- ✅ Selector rápido de sentido, mostrando siempre el destino final
+- ✅ En cada parada, **mapa de los buses que se acercan** con el tramo que les queda
+- ✅ Tocar una parada en el mapa: líneas que pasan (tocas una y abre la línea), próximos buses y botón para abrirla
+- ✅ Paradas del mapa con el **loro** del logo, del color del tema elegido
+- ✅ **Casa y Trabajo son direcciones reales** (calle y número, o tu ubicación actual), con sus paradas más cercanas y el directo
 
-### Fase 3 · Rutas tipo Moovit, sin servidor
-- **Motor de rutas en el móvil** (algoritmo tipo RAPTOR) sobre la base SQLite que ya tiene la app
-- **Búsqueda de sitios:** índice local de paradas y calles, más Photon (gratis, basado en OpenStreetMap) para direcciones, con caché
-- Buscador **¿A dónde vas?** y atajos *Desde tu ubicación*, *Salir ahora / Salir a las / Llegar antes de*, *Casa*, *Trabajo*
-- Rutas con transbordos: hora de salida y llegada, número de cada bus, dónde subir y bajar, paradas y minutos a pie
-- *Andar menos* / *menos transbordos* y comparar rutas en el mapa
+### Fase 3 · Rutas tipo Moovit con direcciones reales
+- **Buscador ¿A dónde vas?** con direcciones, calles y sitios reales (no de parada a parada): origen y destino pueden ser cualquier punto, tu ubicación, Casa o Trabajo
+- **Motor de rutas en el móvil** (tipo RAPTOR) sobre los horarios GTFS: andar hasta la parada, bus, transbordos y andar hasta el destino
+- **Tramos a pie por calles reales** (OSRM de FOSSGIS, perfil a pie) en vez de en línea recta
+- Rutas con transbordos: hora de salida y llegada, número de cada bus, dónde subir y bajar, paradas y minutos a pie; corregidas con el directo
+- *Salir ahora / Salir a las / Llegar antes de*, *Andar menos* / *menos transbordos*, comparar rutas en el mapa
 - **Mis trayectos:** guardar una ruta y verla en Ir a con el siguiente bus
 
 ### Fase 4 · Viaje en curso, avisos y widgets
 - Botón **Voy a hacerla** que activa **Tu viaje**: "Bájate en X", hora de llegada, paradas que faltan y barra origen → destino
+- **Navegación como Google Maps:** el mapa sigue tu posición con la ruta dibujada, indicaciones paso a paso a pie ("gira a la derecha en Rúa X", "tu parada está a 50 m"), y dentro del bus las paradas que faltan; se recalcula si te desvías
 - Servicio en primer plano para que Android no corte **Tu viaje**, con permisos pedidos solo cuando hacen falta (notificaciones y exclusión de ahorro de batería)
 - Viaje en la pantalla de bloqueo y aviso "bájate en la próxima"
 - Avisos "sal ya", "tu bus está a 5 min" y transbordo justo con plan B

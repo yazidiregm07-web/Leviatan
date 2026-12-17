@@ -83,20 +83,26 @@ class Prefs(context: Context) {
         _recent.value = list
     }
 
-    private val _home = MutableStateFlow(sp.getString(KEY_HOME, null))
-    /** Parada asignada a Casa (stop_id). */
-    val home: StateFlow<String?> = _home.asStateFlow()
+    private val _home = MutableStateFlow(Place.decode(sp.getString(KEY_HOME, null)))
+    /** Dirección de Casa. */
+    val home: StateFlow<Place?> = _home.asStateFlow()
 
-    private val _work = MutableStateFlow(sp.getString(KEY_WORK, null))
-    /** Parada asignada a Trabajo (stop_id). */
-    val work: StateFlow<String?> = _work.asStateFlow()
+    private val _work = MutableStateFlow(Place.decode(sp.getString(KEY_WORK, null)))
+    /** Dirección del Trabajo. */
+    val work: StateFlow<Place?> = _work.asStateFlow()
 
-    fun setHome(stopId: String?) {
-        sp.edit().putString(KEY_HOME, stopId).apply(); _home.value = stopId
+    fun setHome(place: Place?) {
+        sp.edit().putString(KEY_HOME, place?.encode()).apply(); _home.value = place
     }
 
-    fun setWork(stopId: String?) {
-        sp.edit().putString(KEY_WORK, stopId).apply(); _work.value = stopId
+    fun setWork(place: Place?) {
+        sp.edit().putString(KEY_WORK, place?.encode()).apply(); _work.value = place
+    }
+
+    private fun Place.toJson() = org.json.JSONObject().put("nombre", label).put("detalle", subtitle).put("lat", lat).put("lon", lon)
+
+    private fun placeFrom(o: org.json.JSONObject?): Place? = o?.let {
+        if (!it.has("lat")) null else Place(it.optString("nombre"), it.optDouble("lat"), it.optDouble("lon"), it.optString("detalle"))
     }
 
     /** Copia de seguridad en JSON. Las paradas se guardan por su número de poste. */
@@ -105,8 +111,8 @@ class Prefs(context: Context) {
         o.put("app", "leviatan")
         o.put("version", 1)
         o.put("favoritas", org.json.JSONArray(_favorites.value.mapNotNull(numberOf)))
-        _home.value?.let(numberOf)?.let { o.put("casa", it) }
-        _work.value?.let(numberOf)?.let { o.put("trabajo", it) }
+        _home.value?.let { o.put("casa", it.toJson()) }
+        _work.value?.let { o.put("trabajo", it.toJson()) }
         o.put("tema", _palette.value.name)
         o.put("modo", _theme.value.name)
         return o.toString(2)
@@ -119,8 +125,8 @@ class Prefs(context: Context) {
         val favs = o.optJSONArray("favoritas")?.let { a -> (0 until a.length()).mapNotNull { idOf(a.optInt(it)) } }.orEmpty()
         val merged = (_favorites.value + favs).distinct()
         writeList(KEY_FAVORITES, merged); _favorites.value = merged
-        if (o.has("casa")) setHome(idOf(o.optInt("casa")))
-        if (o.has("trabajo")) setWork(idOf(o.optInt("trabajo")))
+        placeFrom(o.optJSONObject("casa"))?.let(::setHome)
+        placeFrom(o.optJSONObject("trabajo"))?.let(::setWork)
         runCatching { setPalette(Palette.valueOf(o.optString("tema"))) }
         runCatching { setTheme(ThemeMode.valueOf(o.optString("modo"))) }
         return favs.size

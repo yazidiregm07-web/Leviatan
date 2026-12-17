@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
+import kotlinx.coroutines.launch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.LeviatanApp
+import app.leviatan.data.Place
 import app.leviatan.data.Stop
 
 /** Título de sección en mayúsculas, como "TUS PARADAS". */
@@ -160,6 +163,83 @@ fun StopPickerDialog(
                             StopNumber(s.number)
                             Spacer(Modifier.width(10.dp))
                             Text(s.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+        dismissButton = onClear?.let { { TextButton(onClick = it) { Text("Quitar") } } },
+    )
+}
+
+/** Diálogo para elegir una dirección real (calle, número o sitio) con el buscador de OpenStreetMap. */
+@Composable
+fun PlacePickerDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    onPick: (Place) -> Unit,
+    onClear: (() -> Unit)? = null,
+) {
+    val app = LeviatanApp.instance
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<Place>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    androidx.compose.runtime.LaunchedEffect(query) {
+        error = null
+        if (query.trim().length < 3) { results = emptyList(); return@LaunchedEffect }
+        kotlinx.coroutines.delay(350) // espera a que dejes de escribir
+        loading = true
+        runCatching { app.geocoder.search(query) }
+            .onSuccess { results = it }
+            .onFailure { error = "No se pudo buscar. ¿Tienes conexión?" }
+        loading = false
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Calle y número, o un sitio") },
+                    leadingIcon = { Icon(Icons.Filled.Search, null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    Modifier.fillMaxWidth().clickable {
+                        scope.launch {
+                            loading = true
+                            val loc = app.location.current()
+                            if (loc == null) error = "No encuentro tu ubicación"
+                            else onPick(
+                                app.geocoder.reverse(loc.latitude, loc.longitude)
+                                    ?: Place("Mi ubicación", loc.latitude, loc.longitude),
+                            )
+                            loading = false
+                        }
+                    }.padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(androidx.compose.material.icons.Icons.Filled.MyLocation, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Usar mi ubicación actual", color = MaterialTheme.colorScheme.primary)
+                }
+                if (loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                LazyColumn(Modifier.heightIn(max = 340.dp)) {
+                    items(results, key = { it.label + it.subtitle + it.lat }) { p ->
+                        Column(Modifier.fillMaxWidth().clickable { onPick(p) }.padding(vertical = 10.dp)) {
+                            Text(p.label, style = MaterialTheme.typography.titleSmall)
+                            if (p.subtitle.isNotEmpty()) {
+                                Text(p.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }

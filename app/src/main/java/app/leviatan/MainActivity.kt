@@ -50,6 +50,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.leviatan.ui.home.HomeScreen
+import app.leviatan.ui.home.PlaceScreen
 import app.leviatan.ui.lines.LineScreen
 import app.leviatan.ui.lines.LinesScreen
 import app.leviatan.ui.lists.StopsScreen
@@ -62,6 +63,7 @@ import androidx.compose.material3.IconButton
 import app.leviatan.ui.map.MapScreen
 import app.leviatan.ui.settings.SettingsScreen
 import app.leviatan.ui.stop.StopScreen
+import app.leviatan.ui.stop.StopMapScreen
 import app.leviatan.ui.theme.LeviatanTheme
 import app.leviatan.ui.theme.isDark
 
@@ -152,16 +154,23 @@ private fun LeviatanRoot(dark: Boolean) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.weight(1f)) {
-                composable(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }) }
-                composable(Tab.MAP.route) { MapScreen(dark = dark, onStopClick = openStop) }
+                composable(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }, onOpenPlace = { nav.navigate("place/$it") }) }
+                composable(Tab.MAP.route) { MapScreen(dark = dark, onStopClick = openStop, onLineClick = openLine) }
                 composable(Tab.STOPS.route) { StopsScreen(openStop) }
                 composable(Tab.LINES.route) { LinesScreen(openLine) }
                 composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
                 composable("stop/{id}") { entry ->
-                    StopScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
+                    val id = entry.arguments?.getString("id").orEmpty()
+                    StopScreen(id, onBack = { nav.popBackStack() }, onOpenMap = { nav.navigate("stopmap/$id") })
+                }
+                composable("place/{which}") { entry ->
+                    PlaceScreen(entry.arguments?.getString("which").orEmpty(), dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop)
+                }
+                composable("stopmap/{id}") { entry ->
+                    StopMapScreen(entry.arguments?.getString("id").orEmpty(), dark = dark, onBack = { nav.popBackStack() })
                 }
                 composable("line/{id}") { entry ->
-                    LineScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }, onStopClick = openStop)
+                    LineScreen(entry.arguments?.getString("id").orEmpty(), dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop)
                 }
             }
         }

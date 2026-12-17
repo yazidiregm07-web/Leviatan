@@ -66,7 +66,7 @@ import app.leviatan.ui.components.Group
 import app.leviatan.ui.components.GroupDivider
 import app.leviatan.ui.components.SectionHeader
 import app.leviatan.ui.components.SettingRow
-import app.leviatan.ui.components.StopPickerDialog
+import app.leviatan.ui.components.PlacePickerDialog
 import app.leviatan.ui.components.longDate
 import app.leviatan.ui.theme.swatches
 import java.time.LocalDate
@@ -160,13 +160,13 @@ fun SettingsScreen(onBack: () -> Unit) {
                 GroupDivider()
                 SettingRow(
                     Icons.Outlined.Home, "Casa",
-                    home?.let { app.repo.stop(it)?.let { s -> "${s.name} · ${s.number}" } } ?: "Sin guardar",
+                    home?.let { listOf(it.label, it.subtitle).filter(String::isNotEmpty).joinToString(", ") } ?: "Sin guardar",
                     onClick = { picking = "home" },
                 )
                 GroupDivider()
                 SettingRow(
                     Icons.Outlined.Work, "Trabajo",
-                    work?.let { app.repo.stop(it)?.let { s -> "${s.name} · ${s.number}" } } ?: "Sin guardar",
+                    work?.let { listOf(it.label, it.subtitle).filter(String::isNotEmpty).joinToString(", ") } ?: "Sin guardar",
                     onClick = { picking = "work" },
                 )
                 GroupDivider()
@@ -240,16 +240,16 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
 
     when (picking) {
-        "home" -> StopPickerDialog(
-            "Parada de Casa",
+        "home" -> PlacePickerDialog(
+            "Dirección de Casa",
             onDismiss = { picking = null },
-            onPick = { app.prefs.setHome(it.id); picking = null },
+            onPick = { app.prefs.setHome(it); picking = null },
             onClear = if (home != null) ({ app.prefs.setHome(null); picking = null }) else null,
         )
-        "work" -> StopPickerDialog(
-            "Parada de Trabajo",
+        "work" -> PlacePickerDialog(
+            "Dirección del Trabajo",
             onDismiss = { picking = null },
-            onPick = { app.prefs.setWork(it.id); picking = null },
+            onPick = { app.prefs.setWork(it); picking = null },
             onClear = if (work != null) ({ app.prefs.setWork(null); picking = null }) else null,
         )
     }

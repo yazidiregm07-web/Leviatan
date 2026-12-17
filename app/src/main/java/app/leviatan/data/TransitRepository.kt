@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -91,20 +93,20 @@ class TransitRepository(
         val sinceCheck = now - prefs.gtfsLastCheck
         val validUntil = store.lastServiceDate()
         val tomorrow = today().plusDays(1).format(DateTimeFormatter.BASIC_ISO_DATE).toInt()
-        val needed = force || !store.isLoaded ||
+        val needed = force || !store.isLoaded || !store.isCurrentSchema ||
             sinceCheck > 6 * HOUR ||
             (validUntil != null && validUntil < tomorrow && sinceCheck > HOUR)
         if (!needed) return@withLock
         // Con datos móviles solo descargamos si los horarios ya no cubren hoy.
         val todayInt = today().format(DateTimeFormatter.BASIC_ISO_DATE).toInt()
-        if (!force && store.isLoaded && validUntil != null && validUntil >= todayInt && isMetered()) return@withLock
+        if (!force && store.isLoaded && store.isCurrentSchema && validUntil != null && validUntil >= todayInt && isMetered()) return@withLock
 
         _status.update { it.copy(updating = true, error = null) }
         try {
             val conn = (URL(GTFS_URL).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15000
                 readTimeout = 60000
-                if (store.isLoaded) prefs.gtfsLastModified?.let { setRequestProperty("If-Modified-Since", it) }
+                if (store.isLoaded && store.isCurrentSchema) prefs.gtfsLastModified?.let { setRequestProperty("If-Modified-Since", it) }
             }
             try {
                 when (conn.responseCode) {
@@ -172,6 +174,79 @@ class TransitRepository(
             toSec = 86_399,
             limit = 5000,
         )
+    }
+
+    // ------------------------------------------------------------ recorridos y buses
+
+    private val shapeCache = java.util.concurrent.ConcurrentHashMap<String, Polyline>()
+
+    private fun polyline(shapeId: String): Polyline? =
+        shapeCache[shapeId] ?: store.shape(shapeId).takeIf { it.size >= 2 }?.let { Polyline(it) }?.also { shapeCache[shapeId] = it }
+
+    /** Recorrido principal de una línea y sentido. */
+    suspend fun lineShape(routeId: String, direction: Int): RouteShape? = withContext(Dispatchers.IO) {
+        val color = linesById[routeId]?.color ?: 0xFF5E717C
+        store.mainShapeId(routeId, direction)?.let(::polyline)?.let { RouteShape(it.points, color) }
+    }
+
+    /**
+     * Coloca sobre su recorrido los buses que llegan a [stop], retrocediendo desde la parada
+     * los metros que da el directo. Devuelve los buses y los recorridos usados.
+     */
+    suspend fun approachingBuses(stop: Stop, arrivals: List<LiveArrival>): Pair<List<BusPosition>, List<RouteShape>> =
+        withContext(Dispatchers.IO) {
+            val buses = ArrayList<BusPosition>()
+            val shapes = LinkedHashMap<String, RouteShape>()
+            for (a in arrivals.filter { it.meters >= 0 }) {
+                val candidates = store.shapesThroughStop(stop.id, a.line)
+                val head = normalize(a.headsign)
+                val pick = candidates.firstOrNull { (_, h, _) ->
+                    val n = normalize(h); n.isNotEmpty() && head.isNotEmpty() && (n.contains(head) || head.contains(n))
+                } ?: candidates.firstOrNull() ?: continue
+                val poly = polyline(pick.first) ?: continue
+                val at = poly.locate(stop.lat, stop.lon)
+                // Si los metros no caben en el recorrido, el bus aún está en el viaje anterior: no lo pintamos.
+                if (at - a.meters < -100) continue
+                val p = poly.pointAt(at - a.meters)
+                buses += BusPosition(p[0], p[1], a.line, a.headsign, a.minutes, at - a.meters)
+                val color = line(a.line)?.color ?: 0xFF5E717C
+                // Solo el tramo que le queda al bus hasta la parada (más un poco antes).
+                val from = (at - a.meters - 300).coerceAtLeast(0.0)
+                val segment = poly.points.indices.filter { poly.cumulative[it] in from..at }.map { poly.points[it] }
+                shapes.putIfAbsent(pick.first + a.line, RouteShape(segment, color))
+            }
+            buses to shapes.values.toList()
+        }
+
+    /**
+     * Buses de una línea y sentido: pregunta el directo en varias paradas repartidas por el
+     * recorrido y quita los que salen repetidos.
+     */
+    suspend fun lineBuses(routeId: String, direction: Int, stops: List<Stop>): List<BusPosition> = withContext(Dispatchers.IO) {
+        val info = linesById[routeId] ?: return@withContext emptyList()
+        val poly = store.mainShapeId(routeId, direction)?.let(::polyline) ?: return@withContext emptyList()
+        if (stops.size < 2) return@withContext emptyList()
+        val samples = (1..6).map { k -> stops[(stops.lastIndex * k / 6).coerceIn(1, stops.lastIndex)] }.distinctBy { it.id }
+        val found = coroutineScope {
+            samples.map { s ->
+                async {
+                    val arrivals = runCatching { live.arrivals(s.number) }.getOrDefault(emptyList())
+                        .filter { it.line.equals(info.shortName, ignoreCase = true) && it.meters >= 0 }
+                    val at = poly.locate(s.lat, s.lon)
+                    arrivals.map { a ->
+                        val d = at - a.meters
+                        val p = poly.pointAt(d)
+                        BusPosition(p[0], p[1], a.line, a.headsign, a.minutes, d)
+                    }.filter { it.along >= -50 }
+                }
+            }.flatMap { it.await() }
+        }
+        // El mismo bus aparece en varias paradas: se queda uno por cada 350 m de recorrido.
+        val out = ArrayList<BusPosition>()
+        for (b in found.sortedBy { it.along }) {
+            if (out.none { kotlin.math.abs(it.along - b.along) < 350 }) out += b
+        }
+        out
     }
 
     private fun LocalDate.toInt(): Int = format(DateTimeFormatter.BASIC_ISO_DATE).toInt()
