@@ -1,0 +1,400 @@
+package app.leviatan.ui.stop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.leviatan.LeviatanApp
+import app.leviatan.data.LiveArrival
+import app.leviatan.data.ScheduledDeparture
+import app.leviatan.ui.components.LineBadge
+import app.leviatan.ui.components.formatDistance
+import app.leviatan.ui.components.lineColor
+import app.leviatan.ui.theme.LiveGreen
+import app.leviatan.ui.theme.readableOn
+import kotlinx.coroutines.delay
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+private const val REFRESH_MS = 20_000L
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StopScreen(stopId: String, onBack: () -> Unit) {
+    val vm: StopViewModel = viewModel(key = stopId) { StopViewModel(stopId) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val favorites by LeviatanApp.instance.prefs.favorites.collectAsStateWithLifecycle()
+    val isFav = stopId in favorites
+
+    // Refresco automático mientras la pantalla está visible.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(stopId) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                vm.refresh()
+                delay(REFRESH_MS)
+            }
+        }
+    }
+    // Reloj para la cuenta atrás.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis(); delay(1000)
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            state.stop?.name ?: "Parada",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        state.stop?.let {
+                            Text("Parada ${it.number}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") }
+                },
+                actions = {
+                    IconButton(onClick = { vm.refresh() }) { Icon(Icons.Filled.Refresh, "Actualizar") }
+                    IconButton(onClick = { LeviatanApp.instance.prefs.toggleFavorite(stopId) }) {
+                        Icon(
+                            if (isFav) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                            if (isFav) "Quitar de favoritas" else "Añadir a favoritas",
+                            tint = if (isFav) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        if (state.stop == null) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text("Parada no encontrada")
+            }
+            return@Scaffold
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (state.loading && state.live.isEmpty()) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+            }
+
+            if (state.liveError != null) {
+                item { OfflineBanner(state.liveError!!) }
+            }
+
+            val first = state.live.firstOrNull()
+            if (first != null && state.liveAt != null) {
+                item { HeroArrival(first, state.liveAt!!, now) }
+            } else if (!state.loading && state.liveError == null) {
+                item {
+                    Text(
+                        "Ahora mismo no hay buses en camino según el directo.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            }
+
+            val rest = state.live.drop(1)
+            if (rest.isNotEmpty()) {
+                item { SectionTitle("Después") }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        rest.forEachIndexed { i, a ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(start = 72.dp))
+                            ArrivalRow(a, state.liveAt ?: now, now)
+                        }
+                    }
+                }
+            }
+
+            state.liveAt?.let { at ->
+                item {
+                    val secs = ((now - at) / 1000).coerceAtLeast(0)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(if (state.liveError == null) LiveGreen else Color.Gray))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "Directo · actualizado hace ${secs}s",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            if (state.scheduled.isNotEmpty()) {
+                item { SectionTitle("Horario programado") }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        state.scheduled.take(15).forEachIndexed { i, d ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(start = 72.dp))
+                            ScheduledRow(d)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun OfflineBanner(message: String) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.CloudOff, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            "$message. Te enseño el horario programado.",
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/** Segundos estimados hasta que llega el bus, contando desde que llegó el dato. */
+private fun secondsLeft(a: LiveArrival, fetchedAt: Long, now: Long): Long {
+    // El directo da minutos enteros: usamos la mitad del minuto como estimación.
+    val etaMs = fetchedAt + a.minutes * 60_000L + if (a.minutes > 0) 30_000L else 0L
+    return ((etaMs - now) / 1000).coerceAtLeast(0)
+}
+
+/** Bus principal: cuenta atrás gigante y barra de aproximación. */
+@Composable
+private fun HeroArrival(a: LiveArrival, fetchedAt: Long, now: Long) {
+    val color = lineColor(a.line)
+    val left = secondsLeft(a, fetchedAt, now)
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LineBadge(a.line, minWidth = 56.dp, fontSize = 22.sp)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    a.headsign,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    if (a.minutes == 0 || left == 0L) "Llegando" else "%d:%02d".format(left / 60, left % 60),
+                    fontSize = if (a.minutes == 0 || left == 0L) 56.sp else 84.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    lineHeight = 84.sp,
+                )
+                if (a.minutes > 0 && left > 0) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "min",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(bottom = 14.dp),
+                    )
+                }
+            }
+            if (a.meters >= 0) {
+                Text(
+                    "a ${formatDistance(a.meters)}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                )
+                Spacer(Modifier.height(16.dp))
+                ApproachBar(a.meters, color)
+            }
+        }
+    }
+}
+
+/** Barra con el bus acercándose a la parada (escala de 3 km). */
+@Composable
+fun ApproachBar(meters: Int, color: Color, maxMeters: Int = 3000) {
+    val fraction = 1f - (meters.coerceIn(0, maxMeters).toFloat() / maxMeters)
+    BoxWithConstraints(Modifier.fillMaxWidth().height(36.dp)) {
+        val iconSize = 30.dp
+        val track = maxWidth - iconSize
+        // Pista
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(horizontal = iconSize / 2)
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f)),
+        )
+        // Recorrido hecho
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = iconSize / 2)
+                .width(track * fraction)
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color),
+        )
+        // Parada
+        Icon(
+            Icons.Filled.Place,
+            null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.align(Alignment.CenterEnd).size(iconSize),
+        )
+        // Bus
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .offset(x = track * fraction)
+                .size(iconSize)
+                .clip(CircleShape)
+                .background(color),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.DirectionsBus, null, tint = readableOn(color), modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun ArrivalRow(a: LiveArrival, fetchedAt: Long, now: Long) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LineBadge(a.line, minWidth = 44.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(a.headsign, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (a.meters >= 0) {
+                Text(formatDistance(a.meters), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        val left = secondsLeft(a, fetchedAt, now)
+        Text(
+            if (a.minutes == 0) "Llegando" else "${(left + 59) / 60} min",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = if (a.minutes <= 3) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+private val HHMM = DateTimeFormatter.ofPattern("HH:mm")
+
+@Composable
+private fun ScheduledRow(d: ScheduledDeparture) {
+    val nowSec = LocalTime.now(app.leviatan.data.TransitRepository.ZONE).toSecondOfDay()
+    val inMin = (d.secondsOfDay - nowSec) / 60
+    val clock = LocalTime.ofSecondOfDay(((d.secondsOfDay % 86400) + 86400).toLong() % 86400).format(HHMM)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LineBadge(d.line, minWidth = 44.dp)
+        Spacer(Modifier.width(12.dp))
+        Text(d.headsign, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(horizontalAlignment = Alignment.End) {
+            Text(clock, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                if (inMin <= 0) "ahora" else "en $inMin min",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

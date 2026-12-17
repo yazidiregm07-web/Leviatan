@@ -1,0 +1,182 @@
+package app.leviatan
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import app.leviatan.ui.lists.FavoritesScreen
+import app.leviatan.ui.lists.NearbyScreen
+import app.leviatan.ui.lists.SearchScreen
+import app.leviatan.ui.map.MapScreen
+import app.leviatan.ui.settings.SettingsScreen
+import app.leviatan.ui.stop.StopScreen
+import app.leviatan.ui.theme.LeviatanTheme
+import app.leviatan.ui.theme.isDark
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val app = application as LeviatanApp
+        setContent {
+            val mode by app.prefs.theme.collectAsStateWithLifecycle()
+            val dark = isDark(mode)
+            enableEdgeToEdge(
+                statusBarStyle = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0),
+                navigationBarStyle = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0),
+            )
+            LeviatanTheme(dark = dark) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    LeviatanRoot(dark)
+                }
+            }
+        }
+    }
+}
+
+private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
+    MAP("map", "Mapa", Icons.Filled.Map),
+    NEARBY("nearby", "Cerca", Icons.Filled.NearMe),
+    SEARCH("search", "Buscar", Icons.Filled.Search),
+    FAVORITES("favorites", "Favoritas", Icons.Filled.Star),
+    SETTINGS("settings", "Ajustes", Icons.Filled.Settings),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LeviatanRoot(dark: Boolean) {
+    val app = LeviatanApp.instance
+    val status by app.repo.status.collectAsStateWithLifecycle()
+    val nav = rememberNavController()
+    val backStack by nav.currentBackStackEntryAsState()
+    val current = backStack?.destination
+    val currentTab = Tab.entries.firstOrNull { t -> current?.hierarchy?.any { it.route == t.route } == true }
+
+    if (!status.loaded) {
+        FirstRun(updating = status.updating, error = status.error, onRetry = { app.repo.refresh(force = true) })
+        return
+    }
+
+    val openStop: (String) -> Unit = { id -> nav.navigate("stop/$id") }
+
+    Scaffold(
+        topBar = {
+            if (currentTab != null && currentTab != Tab.MAP) {
+                TopAppBar(title = { Text(currentTab.label, fontWeight = FontWeight.Bold) })
+            }
+        },
+        bottomBar = {
+            if (currentTab != null) {
+                NavigationBar {
+                    Tab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == currentTab,
+                            onClick = { nav.switchTab(tab.route) },
+                            icon = { Icon(tab.icon, null) },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            AnimatedVisibility(status.updating) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            NavHost(nav, startDestination = Tab.MAP.route, modifier = Modifier.weight(1f)) {
+                composable(Tab.MAP.route) { MapScreen(dark = dark, onStopClick = openStop) }
+                composable(Tab.NEARBY.route) { NearbyScreen(openStop) }
+                composable(Tab.SEARCH.route) { SearchScreen(openStop) }
+                composable(Tab.FAVORITES.route) { FavoritesScreen(openStop) }
+                composable(Tab.SETTINGS.route) { SettingsScreen() }
+                composable("stop/{id}") { entry ->
+                    StopScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
+                }
+            }
+        }
+    }
+}
+
+private fun NavHostController.switchTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+private fun FirstRun(updating: Boolean, error: String?, onRetry: () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Leviatan", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(24.dp))
+            if (error != null && !updating) {
+                Text(
+                    "No pude descargar los horarios de Vitrasa.\n$error",
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.size(16.dp))
+                Button(onClick = onRetry) { Text("Reintentar") }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Descargando paradas y horarios…")
+                }
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    "Son unos 20 MB. Después se renuevan solos, con wifi siempre que se pueda.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
