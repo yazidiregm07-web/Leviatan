@@ -80,7 +80,7 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - Detalle de ruta / navegación: el mapa sale pequeño; poder agrandarlo o achicarlo (p. ej. arrastrando el borde o a pantalla completa)
 - Inicio: dos filas de chips con Casa/Trabajo repetidos ("Casa" y "Guardar Casa"/"Guardar Trabajo"): dejar una sola fila
 - Optimizar la app en general para que vaya más fluida
-- Detalle de ruta: los chocobos se quedan; hacerlos más pequeños cuando el mapa está alejado y apartarlos un poco a un lado de la línea, con la pata señalando la parada, para que no tapen el recorrido
+- Detalle de ruta: los chocobos se quedan; hacerlos más pequeños cuando el mapa está alejado y apartarlos un poco a un lado de la línea, con la pata señalando la parada, para que no tapen el recorrido. SOLO en el mapa de la ruta y durante la navegación; en el resto de mapas se quedan como están
 - Visto en las capturas: una ruta avisa del bus "en 6 min" en directo cuando andar hasta la parada son 10 min; avisar o descartar si ya no da tiempo
 - Avisos de Vitrasa (pedido 17/12): desvíos y calles cortadas o bloqueadas, con aviso en Ir a, en cada línea y parada afectada y en las rutas (fuente por confirmar)
 - Capturas en la carpeta del proyecto: pendientes/
