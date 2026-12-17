@@ -14,27 +14,34 @@ class Polyline(val points: List<DoubleArray>) {
 
     val length: Double get() = cumulative.lastOrNull() ?: 0.0
 
-    /** Distancia a lo largo del recorrido del punto más cercano a (lat, lon). */
-    fun locate(lat: Double, lon: Double): Double {
-        var best = 0
-        var bestD = Double.MAX_VALUE
-        for (i in points.indices) {
-            val d = TransitRepository.distanceMeters(lat, lon, points[i][0], points[i][1])
-            if (d < bestD) { bestD = d; best = i }
-        }
-        return cumulative.getOrElse(best) { 0.0 }
-    }
+    /**
+     * Distancia a lo largo del recorrido del punto más cercano a (lat, lon), proyectando
+     * sobre cada tramo (no solo los vértices), para cortar el trazado justo en la parada.
+     */
+    fun locate(lat: Double, lon: Double): Double = locateAfter(lat, lon, 0.0)
 
     /** Como [locate], pero solo mira a partir de [from] metros (para líneas circulares). */
     fun locateAfter(lat: Double, lon: Double, from: Double): Double {
-        var best = -1
+        if (points.size < 2) return 0.0
+        val kx = 111_320.0 * kotlin.math.cos(Math.toRadians(lat))
+        val ky = 110_574.0
+        var best = length
         var bestD = Double.MAX_VALUE
-        for (i in points.indices) {
+        for (i in 1 until points.size) {
             if (cumulative[i] < from) continue
-            val d = TransitRepository.distanceMeters(lat, lon, points[i][0], points[i][1])
-            if (d < bestD) { bestD = d; best = i }
+            val ax = (points[i - 1][1] - lon) * kx; val ay = (points[i - 1][0] - lat) * ky
+            val bx = (points[i][1] - lon) * kx; val by = (points[i][0] - lat) * ky
+            val dx = bx - ax; val dy = by - ay
+            val len2 = dx * dx + dy * dy
+            val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, 1.0)
+            val px = ax + t * dx; val py = ay + t * dy
+            val d = px * px + py * py
+            if (d < bestD) {
+                bestD = d
+                best = (cumulative[i - 1] + t * (cumulative[i] - cumulative[i - 1])).coerceAtLeast(from)
+            }
         }
-        return if (best < 0) length else cumulative[best]
+        return best
     }
 
     /** Punto (lat, lon) a [dist] metros del inicio. */

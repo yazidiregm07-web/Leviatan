@@ -368,12 +368,11 @@ class TransitRepository(
         val stopsOf = leg.stopIds.mapNotNull { stopsById[it] }
         val pl = leg.shapeId?.takeIf { it.isNotEmpty() }?.let(::polyline)
         if (pl == null || stopsOf.size < 2) return@withContext stopsOf.map { doubleArrayOf(it.lat, it.lon) }
-        val a = pl.locateAfter(stopsOf.first().lat, stopsOf.first().lon, 0.0).let { first ->
-            // En circulares, la de subida es la primera aparición antes de la segunda parada.
-            val second = pl.locate(stopsOf[1].lat, stopsOf[1].lon)
-            if (first > second) pl.locate(stopsOf.first().lat, stopsOf.first().lon) else first
-        }
-        val b = pl.locateAfter(stopsOf.last().lat, stopsOf.last().lon, a)
+        // Se avanza parada a parada para no confundirse en líneas que pasan dos veces por el mismo sitio.
+        val a = pl.locate(stopsOf.first().lat, stopsOf.first().lon)
+        var pos = a
+        for (st in stopsOf.drop(1).dropLast(1)) pos = pl.locateAfter(st.lat, st.lon, pos)
+        val b = pl.locateAfter(stopsOf.last().lat, stopsOf.last().lon, pos)
         if (b <= a) return@withContext stopsOf.map { doubleArrayOf(it.lat, it.lon) }
         buildList {
             add(pl.pointAt(a))

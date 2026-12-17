@@ -412,9 +412,6 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                             Icon(Icons.Outlined.BookmarkAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Guardar")
                         }
                     }
-                    androidx.compose.material3.TextButton(onClick = {
-                        openGoogleMaps(context, origin, dest, "transit")
-                    }) { Text("Ver este viaje en Google Maps") }
                 }
                 item { StepEndpoint(clock(journey.depart), "Sal de ${origin.name}", MaterialTheme.colorScheme.tertiary) }
                 journey.legs.forEach { leg ->
@@ -457,7 +454,6 @@ private fun Rail(color: Color, dashed: Boolean) {
 
 @Composable
 private fun WalkStepRow(leg: WalkLeg, path: WalkPath?) {
-    val context = LocalContext.current
     var expanded by remember { mutableStateOf(false) }
     val m = path?.meters ?: leg.meters
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -483,14 +479,7 @@ private fun WalkStepRow(leg: WalkLeg, path: WalkPath?) {
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.clickable { expanded = !expanded }.padding(vertical = 4.dp),
                     )
-                    Spacer(Modifier.width(16.dp))
                 }
-                Text(
-                    "Google Maps",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable { openGoogleMaps(context, leg.from, leg.to, "walking") }.padding(vertical = 4.dp),
-                )
             }
             if (expanded && path != null) {
                 path.steps.forEach { st ->
@@ -503,14 +492,6 @@ private fun WalkStepRow(leg: WalkLeg, path: WalkPath?) {
             }
         }
     }
-}
-
-/** Abre Google Maps (app o web) con la ruta entre dos puntos. */
-fun openGoogleMaps(context: android.content.Context, from: TripPoint, to: TripPoint, mode: String) {
-    val uri = android.net.Uri.parse(
-        "https://www.google.com/maps/dir/?api=1&origin=${from.lat},${from.lon}&destination=${to.lat},${to.lon}&travelmode=$mode",
-    )
-    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
 }
 
 @Composable
