@@ -15,7 +15,23 @@ Barra inferior con 5 pestañas y Ajustes en un engranaje arriba a la derecha.
 | **Paradas** | Buscador "Calle, parada o número" con **Recientes** · **Paradas cerca de ti** en tarjetas con número y líneas · botón **Escanear QR** |
 | **Líneas** | Buscador por número o nombre · lista con chapa de color y **sentido / cabecera** · entrada **Interurbanos** (Cangas, Moaña, Redondela, Baiona…) |
 | **Widgets** | Vista previa de cada widget, cada cuánto se refresca y botón **Añadir a la pantalla de inicio** |
-| **Ajustes** (engranaje) | Tema claro / oscuro / automático · fecha de los horarios y **Actualizar ahora** · **Exportar / importar copia de seguridad (JSON)** · permisos y batería |
+| **Ajustes** (engranaje) | Tema (Vaporwave, Pinheiro, Azules, Rojos, Blanco, Negro) y modo claro / oscuro / automático · fecha de los horarios y **Actualizar ahora** · **Exportar / importar copia de seguridad (JSON)** · permisos y batería |
+
+## Logo y temas ✅
+
+- **Logo:** el yin-yang de dragones en rosa y morado (icono de la app y pantalla de carga).
+- **Temas** en Ajustes, cada uno con variante clara y oscura (modo Automático, Claro u Oscuro):
+
+| Tema | Colores |
+|---|---|
+| **Vaporwave** (por defecto) | #3A0CA3 · #7209B7 · #F72585 · #FFB3D1 |
+| **Pinheiro** | #0B2A24 · #15574A · #2E9E7E · #B7E7CE |
+| **Azules** | #ABD2FA · #7692FF · #1B2CC1 · #3D518C · #091540 |
+| **Rojos** | #FFF9F2 · #FFCAD0 · #F10222 · #892325 · #250202 |
+| **Blanco** | blanco y negro, siempre claro |
+| **Negro** | negro puro, siempre oscuro (ahorra batería en pantallas OLED) |
+
+Los widgets de la fase 4 seguirán el tema elegido.
 
 ## Fases
 
@@ -24,7 +40,7 @@ Barra inferior con 5 pestañas y Ajustes en un engranaje arriba a la derecha.
 - ✅ Directo cada 20 s; horarios GTFS descargados y guardados en el móvil
 - ✅ Si el directo falla: aviso, último dato con "hace X s" y horario programado debajo
 - ✅ Mapa con paradas, cercanas, buscador con recientes, favoritas
-- ✅ Tema claro / oscuro / automático
+- ✅ Temas Vaporwave, Pinheiro, Azules, Rojos, Blanco y Negro, con modo claro / oscuro / automático, y logo de dragones
 - ✅ Ajustes con fecha de los horarios y "Actualizar ahora"; renovación automática (con datos móviles solo si caducan)
 
 ### Fase 1b · Nueva estructura y robustez (siguiente)

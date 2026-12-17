@@ -64,12 +64,13 @@ class MainActivity : ComponentActivity() {
         val app = application as LeviatanApp
         setContent {
             val mode by app.prefs.theme.collectAsStateWithLifecycle()
-            val dark = isDark(mode)
+            val palette by app.prefs.palette.collectAsStateWithLifecycle()
+            val dark = isDark(palette, mode)
             enableEdgeToEdge(
                 statusBarStyle = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0),
                 navigationBarStyle = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0),
             )
-            LeviatanTheme(dark = dark) {
+            LeviatanTheme(palette = palette, dark = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     LeviatanRoot(dark)
                 }
@@ -154,6 +155,12 @@ private fun NavHostController.switchTab(route: String) {
 private fun FirstRun(updating: Boolean, error: String?, onRetry: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.drawable.logo),
+                contentDescription = null,
+                modifier = Modifier.size(120.dp),
+            )
+            Spacer(Modifier.size(16.dp))
             Text("Leviatan", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.size(24.dp))
             if (error != null && !updating) {

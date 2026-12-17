@@ -7,6 +7,16 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** Paletas de color. Blanco y Negro no tienen variante: son fijos. */
+enum class Palette(val label: String) {
+    VAPORWAVE("Vaporwave"),
+    PINHEIRO("Pinheiro"),
+    AZULES("Azules"),
+    ROJOS("Rojos"),
+    BLANCO("Blanco"),
+    NEGRO("Negro"),
+}
+
 /** Preferencias y datos personales. Todo se queda en el móvil. */
 class Prefs(context: Context) {
 
@@ -20,6 +30,16 @@ class Prefs(context: Context) {
     fun setTheme(mode: ThemeMode) {
         sp.edit().putString(KEY_THEME, mode.name).apply()
         _theme.value = mode
+    }
+
+    private val _palette = MutableStateFlow(
+        runCatching { Palette.valueOf(sp.getString(KEY_PALETTE, null) ?: "") }.getOrDefault(Palette.VAPORWAVE)
+    )
+    val palette: StateFlow<Palette> = _palette.asStateFlow()
+
+    fun setPalette(p: Palette) {
+        sp.edit().putString(KEY_PALETTE, p.name).apply()
+        _palette.value = p
     }
 
     private val _favorites = MutableStateFlow(readList(KEY_FAVORITES))
@@ -60,6 +80,7 @@ class Prefs(context: Context) {
 
     private companion object {
         const val KEY_THEME = "theme"
+        const val KEY_PALETTE = "palette"
         const val KEY_FAVORITES = "favorites"
         const val KEY_RECENT = "recent"
         const val KEY_GTFS_LM = "gtfs_last_modified"
