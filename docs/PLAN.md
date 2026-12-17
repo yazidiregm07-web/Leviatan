@@ -60,7 +60,7 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ Selector rápido de sentido, mostrando siempre el destino final
 - ✅ En cada parada, **mapa de los buses que se acercan** con el tramo que les queda
 - ✅ Tocar una parada en el mapa: líneas que pasan (tocas una y abre la línea), próximos buses y botón para abrirla
-- ✅ Paradas del mapa con el **loro** del logo, del color del tema elegido
+- ✅ Paradas del mapa con el **chocobo** del logo, del color del tema elegido
 - ✅ **Casa y Trabajo son direcciones reales** (calle y número, o tu ubicación actual), con sus paradas más cercanas y el directo
 
 ### Fase 3 · Rutas tipo Moovit con direcciones reales ✅ (v0.5.0)
@@ -80,7 +80,7 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - Detalle de ruta / navegación: el mapa sale pequeño; poder agrandarlo o achicarlo (p. ej. arrastrando el borde o a pantalla completa)
 - Inicio: dos filas de chips con Casa/Trabajo repetidos ("Casa" y "Guardar Casa"/"Guardar Trabajo"): dejar una sola fila
 - Optimizar la app en general para que vaya más fluida
-- Visto en las capturas: en el detalle, muchos loros de parada tapan el recorrido (mostrar solo subida/bajada o hacerlos más pequeños)
+- Detalle de ruta: los chocobos de las paradas se quedan (gustan); solo colocarlos para que no tapen la línea del recorrido (p. ej. a un lado de la línea o con la línea por encima)
 - Visto en las capturas: una ruta avisa del bus "en 6 min" en directo cuando andar hasta la parada son 10 min; avisar o descartar si ya no da tiempo
 - Avisos de Vitrasa (pedido 17/12): desvíos y calles cortadas o bloqueadas, con aviso en Ir a, en cada línea y parada afectada y en las rutas (fuente por confirmar)
 - Capturas en la carpeta del proyecto: pendientes/
