@@ -39,14 +39,21 @@ jobs:
           name: leviatan-apk
           path: leviatan.apk
 
-      # Cada push a main publica el APK en la release "ultima" para descargarlo desde el móvil.
-      - name: Publicar en la release "ultima"
+      # Cada versión (versionName) tiene su propia release vX.Y.Z; nunca se borra una anterior.
+      - name: Publicar release de la versión
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete ultima --yes --cleanup-tag || true
-          gh release create ultima leviatan.apk \
-            --title "Leviatan (última versión)" \
-            --notes "Compilada desde ${GITHUB_SHA::7}. Descarga leviatan.apk en el móvil e instálala." \
-            --prerelease
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          TAG="v$VERSION"
+          cp leviatan.apk "leviatan-$VERSION.apk"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Misma versión recompilada: solo se actualiza su APK.
+            gh release upload "$TAG" "leviatan-$VERSION.apk" --clobber
+          else
+            gh release create "$TAG" "leviatan-$VERSION.apk" \
+              --title "Leviatan $VERSION" \
+              --notes "Compilada desde ${GITHUB_SHA::7}. Descarga leviatan-$VERSION.apk en el móvil e instálala encima de la anterior." \
+              --target "$GITHUB_SHA" --latest
+          fi

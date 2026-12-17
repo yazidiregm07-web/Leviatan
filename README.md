@@ -4,7 +4,7 @@ App Android personal para moverse en bus por Vigo: tiempos de Vitrasa en directo
 
 ## Instalar en el móvil
 
-1. Abre en el móvil la release **[ultima](../../releases/tag/ultima)** y descarga `leviatan.apk`.
+1. Abre en el móvil la **[última release](../../releases/latest)** y descarga `leviatan-X.Y.Z.apk`. Cada versión tiene su propia release, así que las anteriores siguen disponibles.
 2. Ábrelo y permite "instalar apps de origen desconocido" cuando Android lo pida.
 3. Cada versión nueva se instala encima de la anterior sin perder favoritas.
 
