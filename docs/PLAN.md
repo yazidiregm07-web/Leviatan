@@ -76,6 +76,11 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ (v0.6.0) Si Vitrasa publica el horario sin el día de hoy, se usa el de un día equivalente (con aviso)
 - ✅ (v0.6.0) En la parada, tocar un bus abre por dónde viene (mapa), cuándo llega y su recorrido desde tu parada
 
+### Pendientes (apuntado 17/12, esperando capturas de Yaraiko)
+- Detalle de ruta / navegación: poder agrandar o achicar el mapa (cambiar su tamaño en pantalla)
+- Buscador: las opciones de guardar ubicación (Casa/Trabajo) salen duplicadas
+- Optimizar la app en general para que vaya más fluida
+
 ### Fase 4 · Viaje en curso, avisos y widgets
 - Botón **Voy a hacerla** que activa **Tu viaje**: "Bájate en X", hora de llegada, paradas que faltan y barra origen → destino
 - **Navegación como Google Maps:** el mapa sigue tu posición con la ruta dibujada, indicaciones paso a paso a pie ("gira a la derecha en Rúa X", "tu parada está a 50 m"), y dentro del bus las paradas que faltan; se recalcula si te desvías
