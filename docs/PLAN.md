@@ -1,59 +1,80 @@
-# Plan de Leviatan
+# Plan de Leviatan v3
 
-App Android personal de buses de Vigo. Todo gratis, sin anuncios, sin servidor. Nombre, logo y diseño propios: las capturas de otras apps solo sirven como referencia de funciones.
+App Android personal de buses de Vigo. Todo gratis, sin anuncios y sin servidor propio. Nombre, logo y diseño propios: las capturas de otras apps solo sirven de referencia de funciones.
+
+✅ = ya hecho en la versión 0.1.0
 
 ## Estructura de la app
 
-Barra inferior con 5 pestañas y los ajustes en un engranaje arriba a la derecha.
+Barra inferior con 5 pestañas y Ajustes en un engranaje arriba a la derecha.
 
 | Pestaña | Qué lleva |
 |---|---|
-| **Ir a** (inicio) | Saludo y fecha · buscador "¿A dónde vas?" · atajos *Desde tu ubicación*, *Salir ahora*, *Casa*, *Trabajo* · banner de avisos de transporte · **Tus paradas** (favoritas con minutos en directo) · **Mis trayectos** (rutas guardadas con el siguiente bus) · **A tu lado** (parada más cercana) |
-| **Mapa** | Todas las paradas · indicador *En directo* · tarjeta flotante **Lo más cercano** (distancia, minutos a pie y próximos buses) · mi ubicación · recorridos y buses (fase 2) |
-| **Paradas** | Buscador "Calle, parada o número" · **Paradas cerca de ti** en tarjetas con número y líneas · botón **Escanear QR** |
-| **Líneas** | Buscador por número o nombre · lista con la chapa de color de cada línea · entrada **Interurbanos** (Cangas, Moaña, Redondela, Baiona…) |
-| **Widgets** | Vista previa de cada widget y botón **Añadir a la pantalla de inicio** |
+| **Ir a** (inicio) | Saludo y fecha · buscador "¿A dónde vas?" · atajos *Desde tu ubicación*, *Salir ahora*, *Casa*, *Trabajo* · banner de avisos · **Tus paradas** (favoritas con minutos en directo) · **Mis trayectos** · **A tu lado** (parada más cercana). Lo que aún no funcione se oculta hasta su fase: nada de botones muertos. |
+| **Mapa** | Todas las paradas · indicador *En directo* / *Sin conexión (horario)* · tarjeta flotante **Lo más cercano** (metros, minutos a pie y próximos buses) · mi ubicación · recorridos y buses (fase 2) |
+| **Paradas** | Buscador "Calle, parada o número" con **Recientes** · **Paradas cerca de ti** en tarjetas con número y líneas · botón **Escanear QR** |
+| **Líneas** | Buscador por número o nombre · lista con chapa de color y **sentido / cabecera** · entrada **Interurbanos** (Cangas, Moaña, Redondela, Baiona…) |
+| **Widgets** | Vista previa de cada widget, cada cuánto se refresca y botón **Añadir a la pantalla de inicio** |
+| **Ajustes** (engranaje) | Tema claro / oscuro / automático · fecha de los horarios y **Actualizar ahora** · **Exportar / importar copia de seguridad (JSON)** · permisos y batería |
 
 ## Fases
 
-### Fase 1 · Base ✅ (subida, pendiente de probar en el móvil)
-- Pantalla de parada: cuenta atrás gigante, barra del bus acercándose, demás buses y horario programado
-- Directo cada 20 s, horarios GTFS descargados en el móvil
-- Mapa con paradas, cercanas, buscador, favoritas
-- Tema claro / oscuro / automático
+### Fase 1 · Base ✅
+- ✅ Pantalla de parada: cuenta atrás gigante, barra del bus acercándose, demás buses y horario programado
+- ✅ Directo cada 20 s; horarios GTFS descargados y guardados en el móvil
+- ✅ Si el directo falla: aviso, último dato con "hace X s" y horario programado debajo
+- ✅ Mapa con paradas, cercanas, buscador con recientes, favoritas
+- ✅ Tema claro / oscuro / automático
+- ✅ Ajustes con fecha de los horarios y "Actualizar ahora"; renovación automática (con datos móviles solo si caducan)
 
-### Fase 1b · Nueva estructura (siguiente)
-- Pasar a las 5 pestañas de arriba
-- Pantalla **Ir a** con Tus paradas y A tu lado (el buscador de destino se activa en la fase 3)
+### Fase 1b · Nueva estructura y robustez (siguiente)
+- Pasar a las 5 pestañas y Ajustes en el engranaje
+- Pantalla **Ir a** con Tus paradas y A tu lado; *Casa* y *Trabajo* apuntan de momento a una parada favorita; el buscador de destino y *Mis trayectos* quedan ocultos hasta la fase 3
 - Mapa con indicador *En directo* y tarjeta **Lo más cercano**
-- Pestaña **Paradas** con tarjetas de cercanas y buscador unificado
-- Pestaña **Líneas** con buscador y lista de colores
-- Ajustes en el engranaje
+- Pestaña **Paradas** con tarjetas de cercanas
+- Pestaña **Líneas** con buscador, colores y cabecera de cada sentido
+- Directo más claro: guardar el último dato de cada parada y etiquetar cada bus como **En directo** o **Programado**
+- **Copia de seguridad (JSON):** exportar e importar favoritas, Casa, Trabajo y, más adelante, trayectos
 
 ### Fase 2 · Líneas y buses en el mapa
 - Detalle de línea: recorrido en el mapa, paradas en orden y horarios
+- Selector rápido de sentido, mostrando siempre el destino final
 - Buses moviéndose sobre el trazado (posición estimada con los metros del directo)
-- Ver todas las líneas que pasan por una parada desde el mapa
+- Ver las líneas que pasan por una parada desde el mapa
 
-### Fase 3 · Rutas tipo Moovit
-- Buscador **¿A dónde vas?** con calles, sitios y paradas
-- Atajos *Desde tu ubicación*, *Salir ahora / Salir a las / Llegar antes de*, *Casa*, *Trabajo*
+### Fase 3 · Rutas tipo Moovit, sin servidor
+- **Motor de rutas en el móvil** (algoritmo tipo RAPTOR) sobre la base SQLite que ya tiene la app
+- **Búsqueda de sitios:** índice local de paradas y calles, más Photon (gratis, basado en OpenStreetMap) para direcciones, con caché
+- Buscador **¿A dónde vas?** y atajos *Desde tu ubicación*, *Salir ahora / Salir a las / Llegar antes de*, *Casa*, *Trabajo*
 - Rutas con transbordos: hora de salida y llegada, número de cada bus, dónde subir y bajar, paradas y minutos a pie
-- *Andar menos* / *menos transbordos*, comparar rutas en el mapa
-- **Mis trayectos**: guardar una ruta con el marcador y verla en Ir a con el siguiente bus
+- *Andar menos* / *menos transbordos* y comparar rutas en el mapa
+- **Mis trayectos:** guardar una ruta y verla en Ir a con el siguiente bus
 
 ### Fase 4 · Viaje en curso, avisos y widgets
 - Botón **Voy a hacerla** que activa **Tu viaje**: "Bájate en X", hora de llegada, paradas que faltan y barra origen → destino
+- Servicio en primer plano para que Android no corte **Tu viaje**, con permisos pedidos solo cuando hacen falta (notificaciones y exclusión de ahorro de batería)
 - Viaje en la pantalla de bloqueo y aviso "bájate en la próxima"
 - Avisos "sal ya", "tu bus está a 5 min" y transbordo justo con plan B
-- Widgets **Parada** (próximos buses de una favorita) y **Tu viaje**, más **Paradas cercanas** y **Trayecto habitual**
+- Widgets **Parada**, **Tu viaje**, **Paradas cercanas** y **Trayecto habitual**, con botón de refrescar en el propio widget y actualización automática espaciada para no gastar batería
+- **Accesos directos:** mantener pulsado el icono para abrir Casa, Trabajo o la parada más cercana
 - Pestaña **Widgets** con vista previa y "Añadir a la pantalla de inicio"
 
 ### Fase 5 · Extras
 - **Escanear QR** de la parada
 - **Avisos de transporte** (desvíos y obras) con banner en Ir a; falta confirmar la fuente
 - **Interurbanos** de la Xunta (Cangas, Moaña, Redondela, Baiona…), solo horarios
-- Rutas que tienen en cuenta la lluvia, compartir llegada por WhatsApp, Street View de la parada, gallego
+- Rutas que tienen en cuenta la lluvia, compartir llegada por WhatsApp, Street View de la parada y gallego
 
 ## Fuera por ahora
-Búsqueda con IA, ubicación compartida en vivo (necesita servidor), pago de billetes.
+- Búsqueda con IA
+- Ubicación compartida en vivo (necesita servidor)
+- Pago de billetes
+- **Evitar cuestas:** necesita datos de altitud de todo Vigo en el móvil o un servicio externo; se puede retomar después de la fase 3
+
+## Qué cambió respecto al v2
+- **Room → SQLite directo:** la app ya usa SQLite; pasar a Room obliga a reescribir la capa de datos sin ganar nada.
+- **Sin Nominatim:** sus normas no permiten usarlo para buscar mientras escribes. Photon sí, y usa los mismos datos.
+- **Sin lógica propia de festivos:** el GTFS del Concello ya trae los días especiales de Vigo y Galicia; duplicarlo podría contradecirlo.
+- **Sin ubicación en segundo plano:** el servicio en primer plano de Tu viaje ya permite seguirte; ese permiso extra es el más intrusivo de Android.
+- **Evitar cuestas a "Fuera por ahora":** ver arriba.
+- **Recientes, horario de respaldo y "Actualizar ahora"** pasan a la fase 1 porque ya están hechos.
