@@ -20,6 +20,9 @@ enum class Palette(val label: String) {
     NEGRO("Negro"),
 }
 
+/** Un trayecto guardado (Mis trayectos). */
+data class SavedTrip(val name: String, val origin: Place, val destination: Place)
+
 /** Preferencias y datos personales. Todo se queda en el móvil. */
 class Prefs(context: Context) {
 
@@ -62,6 +65,14 @@ class Prefs(context: Context) {
         sp.edit().putInt(KEY_ALERT, v).apply(); _alertMinutes.value = v
     }
 
+    private val _mapThemed = MutableStateFlow(sp.getBoolean(KEY_MAP_THEMED, true))
+    /** true: el mapa se pinta con los colores del tema; false: estilo clásico de OpenStreetMap. */
+    val mapThemed: StateFlow<Boolean> = _mapThemed.asStateFlow()
+
+    fun setMapThemed(v: Boolean) {
+        sp.edit().putBoolean(KEY_MAP_THEMED, v).apply(); _mapThemed.value = v
+    }
+
     private val _favorites = MutableStateFlow(readList(KEY_FAVORITES))
     /** stop_ids favoritos, en el orden en que se añadieron. */
     val favorites: StateFlow<List<String>> = _favorites.asStateFlow()
@@ -99,6 +110,53 @@ class Prefs(context: Context) {
         sp.edit().putString(KEY_WORK, place?.encode()).apply(); _work.value = place
     }
 
+    private fun readPlaces(key: String): List<Place> =
+        sp.getString(key, "").orEmpty().split('\n').mapNotNull { Place.decode(it) }
+
+    private fun writePlaces(key: String, list: List<Place>) {
+        sp.edit().putString(key, list.joinToString("\n") { it.encode() }).apply()
+    }
+
+    private val _recentPlaces = MutableStateFlow(readPlaces(KEY_RECENT_PLACES))
+    /** Últimas direcciones buscadas, la más reciente primero. */
+    val recentPlaces: StateFlow<List<Place>> = _recentPlaces.asStateFlow()
+
+    fun addRecentPlace(p: Place) {
+        val list = (listOf(p) + _recentPlaces.value.filter { it.label != p.label || it.subtitle != p.subtitle }).take(12)
+        writePlaces(KEY_RECENT_PLACES, list); _recentPlaces.value = list
+    }
+
+    fun removeRecentPlace(p: Place) {
+        val list = _recentPlaces.value.filter { it != p }
+        writePlaces(KEY_RECENT_PLACES, list); _recentPlaces.value = list
+    }
+
+    fun clearRecentPlaces() {
+        writePlaces(KEY_RECENT_PLACES, emptyList()); _recentPlaces.value = emptyList()
+    }
+
+    private fun readTrips(): List<SavedTrip> =
+        sp.getString(KEY_TRIPS, "").orEmpty().split('\n').mapNotNull { line ->
+            val parts = line.split('\t')
+            if (parts.size < 3) null else {
+                val o = Place.decode(parts[1]); val d = Place.decode(parts[2])
+                if (o == null || d == null) null else SavedTrip(parts[0], o, d)
+            }
+        }
+
+    private val _trips = MutableStateFlow(readTrips())
+    /** Mis trayectos: rutas guardadas (origen y destino). */
+    val trips: StateFlow<List<SavedTrip>> = _trips.asStateFlow()
+
+    private fun writeTrips(list: List<SavedTrip>) {
+        sp.edit().putString(KEY_TRIPS, list.joinToString("\n") { "${it.name.replace('\t', ' ')}\t${it.origin.encode()}\t${it.destination.encode()}" }).apply()
+        _trips.value = list
+    }
+
+    fun saveTrip(t: SavedTrip) = writeTrips(_trips.value.filter { it.name != t.name } + t)
+
+    fun removeTrip(t: SavedTrip) = writeTrips(_trips.value.filter { it != t })
+
     private fun Place.toJson() = org.json.JSONObject().put("nombre", label).put("detalle", subtitle).put("lat", lat).put("lon", lon)
 
     private fun placeFrom(o: org.json.JSONObject?): Place? = o?.let {
@@ -113,6 +171,9 @@ class Prefs(context: Context) {
         o.put("favoritas", org.json.JSONArray(_favorites.value.mapNotNull(numberOf)))
         _home.value?.let { o.put("casa", it.toJson()) }
         _work.value?.let { o.put("trabajo", it.toJson()) }
+        o.put("trayectos", org.json.JSONArray(_trips.value.map {
+            org.json.JSONObject().put("nombre", it.name).put("desde", it.origin.toJson()).put("hasta", it.destination.toJson())
+        }))
         o.put("tema", _palette.value.name)
         o.put("modo", _theme.value.name)
         return o.toString(2)
@@ -127,6 +188,14 @@ class Prefs(context: Context) {
         writeList(KEY_FAVORITES, merged); _favorites.value = merged
         placeFrom(o.optJSONObject("casa"))?.let(::setHome)
         placeFrom(o.optJSONObject("trabajo"))?.let(::setWork)
+        o.optJSONArray("trayectos")?.let { a ->
+            for (i in 0 until a.length()) {
+                val t = a.optJSONObject(i) ?: continue
+                val from = placeFrom(t.optJSONObject("desde")) ?: continue
+                val to = placeFrom(t.optJSONObject("hasta")) ?: continue
+                saveTrip(SavedTrip(t.optString("nombre"), from, to))
+            }
+        }
         runCatching { setPalette(Palette.valueOf(o.optString("tema"))) }
         runCatching { setTheme(ThemeMode.valueOf(o.optString("modo"))) }
         return favs.size
@@ -155,6 +224,9 @@ class Prefs(context: Context) {
         const val KEY_ALERT = "alert_minutes"
         const val KEY_WORK = "work"
         const val KEY_FAVORITES = "favorites"
+        const val KEY_MAP_THEMED = "map_themed"
+        const val KEY_RECENT_PLACES = "recent_places"
+        const val KEY_TRIPS = "trips"
         const val KEY_RECENT = "recent"
         const val KEY_GTFS_LM = "gtfs_last_modified"
         const val KEY_GTFS_CHECK = "gtfs_last_check"

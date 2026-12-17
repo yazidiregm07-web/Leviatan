@@ -51,6 +51,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.leviatan.ui.home.HomeScreen
 import app.leviatan.ui.home.PlaceScreen
+import app.leviatan.ui.trip.RouteDetailScreen
+import app.leviatan.ui.trip.RoutesScreen
 import app.leviatan.ui.lines.LineScreen
 import app.leviatan.ui.lines.LinesScreen
 import app.leviatan.ui.lists.StopsScreen
@@ -154,10 +156,14 @@ private fun LeviatanRoot(dark: Boolean) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.weight(1f)) {
-                composable(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }, onOpenPlace = { nav.navigate("place/$it") }) }
+                composable(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }, onOpenPlace = { nav.navigate("place/$it") }, onSearch = { nav.navigate("routes") }) }
                 composable(Tab.MAP.route) { MapScreen(dark = dark, onStopClick = openStop, onLineClick = openLine) }
                 composable(Tab.STOPS.route) { StopsScreen(openStop) }
                 composable(Tab.LINES.route) { LinesScreen(openLine) }
+                composable("routes") { RoutesScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate("route/$it") }) }
+                composable("route/{i}") { entry ->
+                    RouteDetailScreen(entry.arguments?.getString("i")?.toIntOrNull() ?: 0, dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop)
+                }
                 composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
                 composable("stop/{id}") { entry ->
                     val id = entry.arguments?.getString("id").orEmpty()

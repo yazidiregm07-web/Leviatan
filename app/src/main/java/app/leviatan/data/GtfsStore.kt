@@ -392,6 +392,42 @@ class GtfsStore(context: Context) {
     }
 
     /** Días con horario cargado (yyyyMMdd). */
+    /**
+     * Todos los viajes de un día con sus paradas y horas, para el planificador de rutas.
+     * [offset] se suma a las horas (p. ej. -86400 para los viajes de ayer que siguen pasada la medianoche).
+     */
+    fun tripsForDate(date: Int, offset: Int = 0, minTime: Int = Int.MIN_VALUE): List<RawTrip> {
+        val d = db ?: return emptyList()
+        val out = ArrayList<RawTrip>(2000)
+        var cur: String? = null
+        var route = ""; var head = ""; var shape: String? = null
+        val stops = ArrayList<String>(60); val arr = ArrayList<Int>(60); val dep = ArrayList<Int>(60)
+        fun flush() {
+            val id = cur ?: return
+            if (stops.size >= 2 && dep.last() + offset >= minTime) {
+                out += RawTrip(id, route, head, shape, stops.toList(), IntArray(arr.size) { arr[it] + offset }, IntArray(dep.size) { dep[it] + offset })
+            }
+            stops.clear(); arr.clear(); dep.clear()
+        }
+        d.rawQuery(
+            "SELECT t.trip_id, t.route_id, t.headsign, t.shape_id, st.stop_id, st.arr, st.dep " +
+                "FROM service_dates sd JOIN trips t ON t.service_id = sd.service_id " +
+                "JOIN stop_times st ON st.trip_id = t.trip_id WHERE sd.date = ? ORDER BY t.trip_id, st.seq",
+            arrayOf(date.toString()),
+        ).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                if (id != cur) {
+                    flush()
+                    cur = id; route = c.getString(1); head = c.getString(2).orEmpty(); shape = c.getString(3)
+                }
+                stops += c.getString(4); arr += c.getInt(5); dep += c.getInt(6)
+            }
+        }
+        flush()
+        return out
+    }
+
     fun serviceDates(): List<Int> {
         val d = db ?: return emptyList()
         val out = ArrayList<Int>()

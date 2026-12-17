@@ -135,6 +135,18 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
             if (fixed) Hint("${palette.label} siempre es ${if (palette == Palette.BLANCO) "claro" else "oscuro"}.")
 
+            SectionHeader("Mapa")
+            val mapThemed by app.prefs.mapThemed.collectAsStateWithLifecycle()
+            Choice(
+                options = listOf(true to "Colores del tema", false to "Clásico"),
+                selected = mapThemed,
+                onSelect = app.prefs::setMapThemed,
+            )
+            Hint(
+                if (mapThemed) "El fondo del mapa usa los colores de tu tema, con calles y agua bien marcadas."
+                else "Mapa estándar de OpenStreetMap.",
+            )
+
             SectionHeader("Estilo de las paradas")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StopStyle.entries.forEach { s ->
@@ -241,13 +253,13 @@ fun SettingsScreen(onBack: () -> Unit) {
 
     when (picking) {
         "home" -> PlacePickerDialog(
-            "Dirección de Casa",
+            "¿Dónde está tu casa?",
             onDismiss = { picking = null },
             onPick = { app.prefs.setHome(it); picking = null },
             onClear = if (home != null) ({ app.prefs.setHome(null); picking = null }) else null,
         )
         "work" -> PlacePickerDialog(
-            "Dirección del Trabajo",
+            "¿Dónde trabajas?",
             onDismiss = { picking = null },
             onPick = { app.prefs.setWork(it); picking = null },
             onClear = if (work != null) ({ app.prefs.setWork(null); picking = null }) else null,

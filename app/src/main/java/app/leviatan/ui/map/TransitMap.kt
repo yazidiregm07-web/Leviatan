@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -62,6 +63,7 @@ private const val SRC_BUSES = "buses"
 private const val SRC_PLACES = "places"
 private const val LYR_ROUTES = "routes-line"
 private const val LYR_ROUTES_CASING = "routes-casing"
+private const val LYR_WALK = "routes-walk"
 private const val LYR_STOPS = "stops-icons"
 private const val LYR_STOP_LABELS = "stops-labels"
 private const val LYR_BUSES = "buses-circle"
@@ -73,7 +75,7 @@ private const val IMG_PARROT = "parrot"
 val VIGO = LatLng(42.2328, -8.7226)
 
 /** Un sitio marcado en el mapa (Casa, Trabajo, destino…). */
-data class MapPlace(val lat: Double, val lon: Double, val label: String)
+data class MapPlace(val lat: Double, val lon: Double, val label: String, val color: Int? = null)
 
 /**
  * Mapa de MapLibre reutilizable: paradas con el loro del tema, recorridos de líneas,
@@ -91,6 +93,8 @@ fun TransitMap(
     fitTo: List<DoubleArray>? = null,
     showUserLocation: Boolean = false,
     stopLabelsMinZoom: Float = 15.5f,
+    /** Seguir tu ubicación con la cámara (guía del viaje). */
+    followUser: Boolean = false,
     onStopClick: (String) -> Unit = {},
     onMapReady: (MapLibreMap) -> Unit = {},
 ) {
@@ -102,6 +106,8 @@ fun TransitMap(
     val secondary = MaterialTheme.colorScheme.secondary.toArgb()
     val surface = MaterialTheme.colorScheme.surface.toArgb()
     val onSurface = MaterialTheme.colorScheme.onSurface.toArgb()
+    val tertiary = MaterialTheme.colorScheme.tertiary.toArgb()
+    val themed by LeviatanApp.instance.prefs.mapThemed.collectAsStateWithLifecycle()
 
     val mapView = remember { MapView(context).apply { onCreate(null) } }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
@@ -132,7 +138,7 @@ fun TransitMap(
     }
 
     // Estilo (se recarga al cambiar de tema o de colores).
-    LaunchedEffect(dark, primary) {
+    LaunchedEffect(dark, primary, themed) {
         style = null
         mapView.getMapAsync { m ->
             map = m
@@ -142,7 +148,9 @@ fun TransitMap(
             if (m.cameraPosition.zoom < 3) {
                 m.cameraPosition = CameraPosition.Builder().target(VIGO).zoom(13.5).build()
             }
-            loadStyle(m, if (dark) STYLE_DARK else STYLE_LIGHT, STYLE_LIGHT) { s ->
+            val url = if (themed) STYLE_LIGHT else if (dark) STYLE_DARK else STYLE_LIGHT
+            loadStyle(m, url, STYLE_LIGHT) { s ->
+                if (themed) runCatching { themeStyle(s, dark, primary, secondary, tertiary, surface, onSurface) }
                 s.addImage(IMG_PARROT, parrotBitmap(context, primary, surface))
                 addLayers(s, secondary, surface, onSurface, stopLabelsMinZoom)
                 style = s
@@ -181,6 +189,7 @@ fun TransitMap(
                 routes.filter { it.points.size >= 2 }.map { r ->
                     Feature.fromGeometry(LineString.fromLngLats(r.points.map { Point.fromLngLat(it[1], it[0]) })).apply {
                         addStringProperty("color", hex(r.color))
+                        addBooleanProperty("dash", r.dashed)
                     }
                 },
             ),
@@ -206,7 +215,10 @@ fun TransitMap(
         (s.getSource(SRC_PLACES) as? GeoJsonSource)?.setGeoJson(
             FeatureCollection.fromFeatures(
                 places.map { p ->
-                    Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply { addStringProperty("label", p.label) }
+                    Feature.fromGeometry(Point.fromLngLat(p.lon, p.lat)).apply {
+                        addStringProperty("label", p.label)
+                        addStringProperty("color", hex((p.color ?: secondary).toLong()))
+                    }
                 },
             ),
         )
@@ -230,8 +242,99 @@ fun TransitMap(
         if (showUserLocation && LeviatanApp.instance.location.hasPermission()) enableLocation(m, s, context)
     }
 
+    LaunchedEffect(style, followUser) {
+        val m = map ?: return@LaunchedEffect
+        if (style == null || !LeviatanApp.instance.location.hasPermission()) return@LaunchedEffect
+        runCatching {
+            val lc = m.locationComponent
+            if (!lc.isLocationComponentActivated) return@runCatching
+            if (followUser) {
+                lc.cameraMode = CameraMode.TRACKING_COMPASS
+                lc.zoomWhileTracking(17.0)
+            } else {
+                lc.cameraMode = CameraMode.NONE
+            }
+        }
+    }
+
     AndroidView(factory = { mapView }, modifier = modifier)
 }
+
+private fun mix(a: Int, b: Int, t: Float): Int {
+    fun ch(x: Int, shift: Int) = (x shr shift) and 0xFF
+    fun m(shift: Int) = (ch(a, shift) * (1 - t) + ch(b, shift) * t).toInt().coerceIn(0, 255)
+    return (0xFF shl 24) or (m(16) shl 16) or (m(8) shl 8) or m(0)
+}
+
+/**
+ * Pinta el mapa base con los colores del tema: tierra, agua, parques, edificios y calles
+ * con más contraste que el estilo original, para que se lea bien en claro y en oscuro.
+ */
+private fun themeStyle(style: Style, dark: Boolean, primary: Int, secondary: Int, tertiary: Int, surface: Int, onSurface: Int) {
+    val white = 0xFFFFFFFF.toInt()
+    val green = 0xFF3FAF7F.toInt()
+    val land = if (dark) mix(surface, primary, 0.06f) else mix(white, primary, 0.04f)
+    val water = if (dark) mix(surface, primary, 0.45f) else mix(white, primary, 0.30f)
+    val park = if (dark) mix(land, green, 0.22f) else mix(land, green, 0.22f)
+    val building = if (dark) mix(land, onSurface, 0.14f) else mix(land, onSurface, 0.10f)
+    val minor = if (dark) mix(land, onSurface, 0.30f) else white
+    val major = if (dark) mix(land, secondary, 0.60f) else mix(white, secondary, 0.35f)
+    val motorway = if (dark) mix(land, tertiary, 0.60f) else mix(white, tertiary, 0.45f)
+    val casing = if (dark) mix(land, onSurface, 0.08f) else mix(land, onSurface, 0.22f)
+    val label = if (dark) mix(onSurface, land, 0.10f) else mix(onSurface, land, 0.15f)
+    val halo = land
+
+    for (layer in style.layers) {
+        val id = layer.id
+        if (id in OWN_LAYERS) continue
+        val src = when (layer) {
+            is org.maplibre.android.style.layers.FillLayer -> layer.sourceLayer
+            is LineLayer -> layer.sourceLayer
+            is SymbolLayer -> layer.sourceLayer
+            is org.maplibre.android.style.layers.FillExtrusionLayer -> layer.sourceLayer
+            else -> ""
+        }
+        when (layer) {
+            is org.maplibre.android.style.layers.BackgroundLayer -> layer.setProperties(PropertyFactory.backgroundColor(land))
+            is org.maplibre.android.style.layers.FillLayer -> when {
+                src == "water" -> layer.setProperties(PropertyFactory.fillColor(water), PropertyFactory.fillOpacity(1f))
+                src == "park" || id.contains("park") || id.contains("wood") || id.contains("grass") || id.contains("forest") ->
+                    layer.setProperties(PropertyFactory.fillColor(park), PropertyFactory.fillOpacity(0.9f))
+                src == "building" -> layer.setProperties(PropertyFactory.fillColor(building), PropertyFactory.fillOpacity(1f))
+                src == "landcover" || src == "landuse" ->
+                    layer.setProperties(PropertyFactory.fillColor(mix(land, onSurface, if (dark) 0.04f else 0.03f)), PropertyFactory.fillOpacity(0.6f))
+                src == "aeroway" || src == "transportation" -> layer.setProperties(PropertyFactory.fillColor(minor))
+            }
+            is org.maplibre.android.style.layers.FillExtrusionLayer ->
+                layer.setProperties(PropertyFactory.fillExtrusionColor(building), PropertyFactory.fillExtrusionOpacity(0.7f))
+            is LineLayer -> when {
+                src == "waterway" -> layer.setProperties(PropertyFactory.lineColor(water))
+                src == "boundary" -> layer.setProperties(PropertyFactory.lineColor(mix(land, onSurface, 0.25f)))
+                src == "transportation" -> when {
+                    id.contains("casing") -> layer.setProperties(PropertyFactory.lineColor(casing))
+                    id.contains("rail") || id.contains("transit") -> layer.setProperties(PropertyFactory.lineColor(mix(land, onSurface, 0.35f)))
+                    id.contains("path") || id.contains("pedestrian") || id.contains("track") ->
+                        layer.setProperties(PropertyFactory.lineColor(mix(land, onSurface, if (dark) 0.25f else 0.30f)))
+                    id.contains("motorway") || id.contains("trunk") -> layer.setProperties(PropertyFactory.lineColor(motorway))
+                    id.contains("primary") || id.contains("secondary") || id.contains("tertiary") ->
+                        layer.setProperties(PropertyFactory.lineColor(major))
+                    else -> layer.setProperties(PropertyFactory.lineColor(minor))
+                }
+            }
+            is SymbolLayer -> {
+                layer.setProperties(
+                    PropertyFactory.textColor(if (src == "water_name") mix(water, onSurface, 0.6f) else label),
+                    PropertyFactory.textHaloColor(halo),
+                    PropertyFactory.textHaloWidth(1.4f),
+                )
+                // Los iconos de comercios (POI) del estilo base distraen de las paradas.
+                if (src == "poi") layer.setProperties(PropertyFactory.iconOpacity(0.55f), PropertyFactory.textOpacity(0.8f))
+            }
+        }
+    }
+}
+
+private val OWN_LAYERS = setOf(LYR_WALK, LYR_ROUTES, LYR_ROUTES_CASING, LYR_STOPS, LYR_STOP_LABELS, LYR_BUSES, LYR_BUS_LABELS, LYR_PLACES)
 
 private fun hex(argb: Long): String = "#%06X".format(argb and 0xFFFFFF)
 
@@ -272,13 +375,22 @@ private fun addLayers(style: Style, accent: Int, surface: Int, onSurface: Int, l
     val empty = FeatureCollection.fromFeatures(emptyList())
     listOf(SRC_ROUTES, SRC_STOPS, SRC_BUSES, SRC_PLACES).forEach { if (style.getSource(it) == null) style.addSource(GeoJsonSource(it, empty)) }
 
+    val notDashed = Expression.neq(Expression.get("dash"), Expression.literal(true))
+    style.addLayer(
+        LineLayer(LYR_WALK, SRC_ROUTES).withProperties(
+            PropertyFactory.lineColor(Expression.toColor(Expression.get("color"))),
+            PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11, 2.5f), Expression.stop(16, 5f))),
+            PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f)),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+        ).apply { setFilter(Expression.eq(Expression.get("dash"), Expression.literal(true))) },
+    )
     style.addLayer(
         LineLayer(LYR_ROUTES_CASING, SRC_ROUTES).withProperties(
             PropertyFactory.lineColor(surface),
             PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11, 5f), Expression.stop(16, 10f))),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-        ),
+        ).apply { setFilter(notDashed) },
     )
     style.addLayer(
         LineLayer(LYR_ROUTES, SRC_ROUTES).withProperties(
@@ -286,7 +398,7 @@ private fun addLayers(style: Style, accent: Int, surface: Int, onSurface: Int, l
             PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11, 3f), Expression.stop(16, 6f))),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-        ),
+        ).apply { setFilter(notDashed) },
     )
     style.addLayer(
         SymbolLayer(LYR_STOPS, SRC_STOPS).withProperties(
@@ -317,7 +429,7 @@ private fun addLayers(style: Style, accent: Int, surface: Int, onSurface: Int, l
     )
     style.addLayer(
         CircleLayer(LYR_PLACES, SRC_PLACES).withProperties(
-            PropertyFactory.circleColor(accent),
+            PropertyFactory.circleColor(Expression.toColor(Expression.get("color"))),
             PropertyFactory.circleRadius(9f),
             PropertyFactory.circleStrokeColor(surface),
             PropertyFactory.circleStrokeWidth(3f),

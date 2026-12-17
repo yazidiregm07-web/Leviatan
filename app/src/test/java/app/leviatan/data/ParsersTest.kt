@@ -11,18 +11,51 @@ class ParsersTest {
         val json = """
             {"type":"FeatureCollection","features":[
               {"type":"Feature","geometry":{"type":"Point","coordinates":[-8.7206,42.2301]},
-               "properties":{"street":"Rúa do Pereiro","housenumber":"12","city":"Vigo","osm_key":"place"}},
+               "properties":{"street":"Rúa do Pereiro","housenumber":"12","city":"Vigo","type":"house","osm_key":"place"}},
               {"type":"Feature","geometry":{"type":"Point","coordinates":[-8.7120,42.2370]},
-               "properties":{"name":"Praza de España","city":"Vigo","district":"Vigo"}}
+               "properties":{"name":"Praza de España","city":"Vigo","district":"Vigo","type":"street","osm_key":"highway"}}
             ]}
         """.trimIndent()
-        val places = Geocoder.parse(json)
+        val places = Geocoder.parsePhoton(json).map(Geocoder::toPlace)
         assertEquals(2, places.size)
         assertEquals("Rúa do Pereiro 12", places[0].label)
         assertEquals("Vigo", places[0].subtitle)
         assertEquals(42.2301, places[0].lat, 1e-6)
         assertEquals(-8.7206, places[0].lon, 1e-6)
         assertEquals("Praza de España", places[1].label)
+    }
+
+    @Test
+    fun parsesQueryWithNumber() {
+        val q = Geocoder.parseQuery("rua Pereiro 66")
+        assertEquals(listOf("pereiro"), q.words)
+        assertEquals("66", q.number)
+        assertEquals(false, q.hasCity)
+        assertEquals("12b", Geocoder.parseQuery("Avda. de Castelao 12B, Vigo").number)
+        assertEquals(true, Geocoder.parseQuery("Avda. de Castelao 12B, Vigo").hasCity)
+    }
+
+    @Test
+    fun ranksRealAddressFirst() {
+        val q = Geocoder.parseQuery("rua Pereiro 66")
+        val person = GeoCandidate("", "", "María del Rosario Pereiro Moscoso", "Vigo", "", 42.23, -8.72, "poi", "photon")
+        val parish = GeoCandidate("", "", "Pereiró", "Ourense", "", 42.3, -7.9, "place", "photon")
+        val street = GeoCandidate("Rúa do Pereiro", "", "", "Vigo", "", 42.247, -8.696, "street", "photon")
+        val house = GeoCandidate("Rúa Pereiro", "66", "", "Vigo", "", 42.2479, -8.6962, "house", "carto")
+        val res = Geocoder.rank(q, listOf(person, parish, street, house), 8)
+        assertEquals("Rúa Pereiro 66", res[0].label)
+        assertEquals("Rúa do Pereiro", res[1].label)
+        assertEquals(false, res.any { it.label.startsWith("Pereiró") })
+    }
+
+    @Test
+    fun cartoCiudadCandidate() {
+        val o = org.json.JSONObject(
+            """{"id":"1","muni":"VIGO","type":"portal","address":"PEREIRO","tip_via":"RUA","lat":42.2479,"lng":-8.6962,"portalNumber":66}""",
+        )
+        val p = Geocoder.toPlace(Geocoder.cartoCandidate(o)!!)
+        assertEquals("Rúa Pereiro 66", p.label)
+        assertEquals("Vigo", p.subtitle)
     }
 
     @Test

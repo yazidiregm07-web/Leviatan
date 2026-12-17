@@ -25,6 +25,18 @@ class Polyline(val points: List<DoubleArray>) {
         return cumulative.getOrElse(best) { 0.0 }
     }
 
+    /** Como [locate], pero solo mira a partir de [from] metros (para líneas circulares). */
+    fun locateAfter(lat: Double, lon: Double, from: Double): Double {
+        var best = -1
+        var bestD = Double.MAX_VALUE
+        for (i in points.indices) {
+            if (cumulative[i] < from) continue
+            val d = TransitRepository.distanceMeters(lat, lon, points[i][0], points[i][1])
+            if (d < bestD) { bestD = d; best = i }
+        }
+        return if (best < 0) length else cumulative[best]
+    }
+
     /** Punto (lat, lon) a [dist] metros del inicio. */
     fun pointAt(dist: Double): DoubleArray {
         if (points.isEmpty()) return doubleArrayOf(0.0, 0.0)
@@ -55,4 +67,4 @@ data class BusPosition(
 )
 
 /** Recorrido de una línea listo para dibujar. */
-data class RouteShape(val points: List<DoubleArray>, val color: Long)
+data class RouteShape(val points: List<DoubleArray>, val color: Long, val dashed: Boolean = false)

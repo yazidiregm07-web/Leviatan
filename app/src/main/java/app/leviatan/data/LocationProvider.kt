@@ -10,6 +10,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -44,6 +45,27 @@ class LocationProvider(private val context: Context) {
         if (last != null && System.currentTimeMillis() - last.time < 120_000) return last
         val provider = providers().firstOrNull() ?: return last
         return withTimeoutOrNull(timeoutMs) { requestSingle(provider) } ?: last
+    }
+
+    /** Actualizaciones continuas de ubicación (para seguir el viaje). */
+    @SuppressLint("MissingPermission")
+    fun updates(intervalMs: Long = 2000): kotlinx.coroutines.flow.Flow<Location> = kotlinx.coroutines.flow.callbackFlow {
+        val provider = providers().firstOrNull()
+        if (!hasPermission() || provider == null) { close(); return@callbackFlow }
+        lastKnown()?.let { trySend(it) }
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) { trySend(location) }
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
+            override fun onProviderDisabled(provider: String) = Unit
+            override fun onProviderEnabled(provider: String) = Unit
+        }
+        try {
+            manager.requestLocationUpdates(provider, intervalMs, 5f, listener, Looper.getMainLooper())
+        } catch (e: Exception) {
+            close(e)
+        }
+        awaitClose { manager.removeUpdates(listener) }
     }
 
     @SuppressLint("MissingPermission")

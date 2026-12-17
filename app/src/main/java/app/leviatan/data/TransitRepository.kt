@@ -138,6 +138,9 @@ class TransitRepository(
 
     fun linesAt(stopId: String): List<Line> = linesOfStop[stopId].orEmpty()
 
+    /** Línea por su route_id del GTFS. */
+    fun lineOfRoute(routeId: String): Line? = linesById[routeId]
+
     fun line(shortName: String): Line? = linesByShort[shortName.trim().uppercase()]
 
     suspend fun liveArrivals(stop: Stop): List<LiveArrival> =
@@ -250,6 +253,46 @@ class TransitRepository(
     }
 
     private fun LocalDate.toInt(): Int = format(DateTimeFormatter.BASIC_ISO_DATE).toInt()
+
+    // ------------------------------------------------------------ rutas (fase 3)
+
+    private val routerMutex = Mutex()
+    @Volatile private var routerCache: Pair<Int, Router>? = null
+
+    /** Planificador con los viajes de [date] (y los de la víspera que pasan de medianoche). */
+    private suspend fun routerFor(date: LocalDate): Router = routerMutex.withLock {
+        val key = date.toInt()
+        routerCache?.takeIf { it.first == key }?.second ?: withContext(Dispatchers.Default) {
+            val trips = store.tripsForDate(key) +
+                store.tripsForDate(date.minusDays(1).toInt(), offset = -86_400, minTime = 0)
+            Router(_stops.value, trips)
+        }.also { routerCache = key to it }
+    }
+
+    /** Rutas de [origin] a [destination] saliendo (o llegando antes de) [time] segundos del día [date]. */
+    suspend fun planTrip(origin: TripPoint, destination: TripPoint, date: LocalDate, time: Int, arriveBy: Boolean): List<Journey> {
+        val router = routerFor(date)
+        return withContext(Dispatchers.Default) { router.plan(origin, destination, time, arriveBy) }
+    }
+
+    /** Trozo del recorrido de un bus entre dos paradas, para dibujarlo. */
+    suspend fun legShape(leg: BusLeg): List<DoubleArray> = withContext(Dispatchers.IO) {
+        val stopsOf = leg.stopIds.mapNotNull { stopsById[it] }
+        val pl = leg.shapeId?.takeIf { it.isNotEmpty() }?.let(::polyline)
+        if (pl == null || stopsOf.size < 2) return@withContext stopsOf.map { doubleArrayOf(it.lat, it.lon) }
+        val a = pl.locateAfter(stopsOf.first().lat, stopsOf.first().lon, 0.0).let { first ->
+            // En circulares, la de subida es la primera aparición antes de la segunda parada.
+            val second = pl.locate(stopsOf[1].lat, stopsOf[1].lon)
+            if (first > second) pl.locate(stopsOf.first().lat, stopsOf.first().lon) else first
+        }
+        val b = pl.locateAfter(stopsOf.last().lat, stopsOf.last().lon, a)
+        if (b <= a) return@withContext stopsOf.map { doubleArrayOf(it.lat, it.lon) }
+        buildList {
+            add(pl.pointAt(a))
+            for (i in pl.points.indices) if (pl.cumulative[i] > a && pl.cumulative[i] < b) add(pl.points[i])
+            add(pl.pointAt(b))
+        }
+    }
 
     /** Salidas programadas desde ahora durante [minutes] minutos. */
     suspend fun scheduled(stop: Stop, minutes: Int = 90): List<ScheduledDeparture> = withContext(Dispatchers.IO) {

@@ -43,6 +43,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.LeviatanApp
 import app.leviatan.data.TransitRepository
+import app.leviatan.data.SavedTrip
+import app.leviatan.data.isMyLocation
+import app.leviatan.ui.trip.TripSearchCard
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material3.IconButton
 import app.leviatan.ui.components.SectionHeader
 import app.leviatan.ui.components.formatDistance
 import app.leviatan.ui.components.longDate
@@ -53,12 +59,13 @@ import java.time.LocalTime
 
 /** Pestaña Ir a: lo que más usas, de un vistazo. */
 @Composable
-fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPlace: (String) -> Unit) {
+fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPlace: (String) -> Unit, onSearch: () -> Unit) {
     val app = LeviatanApp.instance
     val all by app.repo.stops.collectAsStateWithLifecycle()
     val favorites by app.prefs.favorites.collectAsStateWithLifecycle()
     val home by app.prefs.home.collectAsStateWithLifecycle()
     val work by app.prefs.work.collectAsStateWithLifecycle()
+    val trips by app.prefs.trips.collectAsStateWithLifecycle()
     val favStops = remember(favorites, all) { favorites.mapNotNull { app.repo.stop(it) } }
     val nearby = rememberNearby(3)
     val closest = nearby.stops?.firstOrNull()
@@ -88,15 +95,26 @@ fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPla
             }
         }
 
-        // Atajos
+        item { TripSearchCard(onSearch = onSearch, onOpenPlace = onOpenPlace) }
+
+        if (trips.isNotEmpty()) {
+            item { SectionHeader("Mis trayectos") }
+            items(trips, key = { "t" + it.name + it.destination.encode() }) { t ->
+                TripRow(t, onClick = {
+                    app.trip.update { it.copy(origin = t.origin, destination = t.destination) }
+                    onSearch()
+                }, onRemove = { app.prefs.removeTrip(t) })
+            }
+        }
+
         item {
             Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Shortcut(Icons.Outlined.MyLocation, "Cerca de ti", onOpenStops)
-                Shortcut(Icons.Outlined.Home, if (home == null) "Guardar Casa" else "Casa") { onOpenPlace("home") }
-                Shortcut(Icons.Outlined.Work, if (work == null) "Guardar Trabajo" else "Trabajo") { onOpenPlace("work") }
+                Shortcut(Icons.Outlined.MyLocation, "Paradas cerca", onOpenStops)
+                Shortcut(Icons.Outlined.Home, if (home == null) "Guardar Casa" else "Paradas de Casa") { onOpenPlace("home") }
+                Shortcut(Icons.Outlined.Work, if (work == null) "Guardar Trabajo" else "Paradas del Trabajo") { onOpenPlace("work") }
             }
         }
 
@@ -137,6 +155,32 @@ fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPla
                     liveLoaded = live.containsKey(s.id),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun TripRow(t: SavedTrip, onClick: () -> Unit, onRemove: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Route, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(t.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(
+                    "Desde ${if (t.origin.isMyLocation()) "tu ubicación" else t.origin.label}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, "Quitar", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

@@ -63,13 +63,15 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ Paradas del mapa con el **loro** del logo, del color del tema elegido
 - ✅ **Casa y Trabajo son direcciones reales** (calle y número, o tu ubicación actual), con sus paradas más cercanas y el directo
 
-### Fase 3 · Rutas tipo Moovit con direcciones reales
-- **Buscador ¿A dónde vas?** con direcciones, calles y sitios reales (no de parada a parada): origen y destino pueden ser cualquier punto, tu ubicación, Casa o Trabajo
-- **Motor de rutas en el móvil** (tipo RAPTOR) sobre los horarios GTFS: andar hasta la parada, bus, transbordos y andar hasta el destino
-- **Tramos a pie por calles reales** (OSRM de FOSSGIS, perfil a pie) en vez de en línea recta
-- Rutas con transbordos: hora de salida y llegada, número de cada bus, dónde subir y bajar, paradas y minutos a pie; corregidas con el directo
-- *Salir ahora / Salir a las / Llegar antes de*, *Andar menos* / *menos transbordos*, comparar rutas en el mapa
-- **Mis trayectos:** guardar una ruta y verla en Ir a con el siguiente bus
+### Fase 3 · Rutas tipo Moovit con direcciones reales ✅ (v0.5.0)
+- ✅ **Buscador ¿A dónde vas?** a pantalla completa con direcciones reales: números de portal oficiales de CartoCiudad (IGN) + calles y sitios de OpenStreetMap, priorizando Vigo; también paradas, Tu ubicación, Casa, Trabajo y recientes (con Borrar y ✕)
+- ✅ **Motor de rutas en el móvil** (RAPTOR) sobre los horarios GTFS: andar hasta la parada, bus, hasta 2 transbordos y andar hasta el destino (~15 ms por búsqueda)
+- ✅ *Salir ahora / Salir a las / Llegar antes de* con días (los que publica Vitrasa) y hora ±15; ordenar por *Mejores*, *Menos transbordos*, *Andar menos*
+- ✅ Detalle de la ruta en el mapa (bus con su color, tramos a pie punteados), paradas intermedias y minutos en directo del primer bus
+- ✅ **Mis trayectos:** guardar una ruta y abrirla desde Ir a
+- ✅ Primer paso de la guía: botón **Empezar** que sigue tu posición y dice qué toca (camina hasta X, espera el 10, quedan 3 paradas, bájate en la próxima) mientras la pantalla está abierta
+- ✅ Mapa pintado con los colores del tema (opción «Clásico» en Ajustes)
+- Pendiente: tramos a pie por calles reales (OSRM) en vez de distancia estimada
 
 ### Fase 4 · Viaje en curso, avisos y widgets
 - Botón **Voy a hacerla** que activa **Tu viaje**: "Bájate en X", hora de llegada, paradas que faltan y barra origen → destino

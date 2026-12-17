@@ -19,6 +19,7 @@ class LeviatanApp : Application() {
     lateinit var location: LocationProvider
         private set
     val geocoder = app.leviatan.data.Geocoder()
+    val trip = app.leviatan.data.TripState()
 
     val appScope = CoroutineScope(SupervisorJob())
 

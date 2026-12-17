@@ -118,7 +118,7 @@ fun PlaceScreen(which: String, dark: Boolean, onBack: () -> Unit, onStopClick: (
 
     if (editing) {
         PlacePickerDialog(
-            "Dirección de $title",
+            if (isHome) "¿Dónde está tu casa?" else "¿Dónde trabajas?",
             onDismiss = { editing = false; if (place == null) onBack() },
             onPick = { if (isHome) app.prefs.setHome(it) else app.prefs.setWork(it); editing = false },
             onClear = if (place != null) ({ if (isHome) app.prefs.setHome(null) else app.prefs.setWork(null); editing = false }) else null,
