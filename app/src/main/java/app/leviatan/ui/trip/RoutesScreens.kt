@@ -118,7 +118,9 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
         val dest = req.destination ?: run { error = "Elige a dónde vas"; loading = false; return@LaunchedEffect }
         loading = true; error = null
         val needGps = req.origin.isMyLocation() || dest.isMyLocation()
-        val loc = if (needGps) app.location.current() else null
+        // Ubicación: la última conocida si es reciente, para no hacer esperar.
+        val loc = if (!needGps) null else app.location.lastKnown()
+            ?.takeIf { System.currentTimeMillis() - it.time < 10 * 60_000 } ?: app.location.current(6000)
         if (needGps && loc == null) {
             error = "No encuentro tu ubicación. Activa el GPS o elige otro sitio."
             loading = false
@@ -134,16 +136,18 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
         estimatedFrom = if (app.repo.isEstimatedDate(date)) app.repo.effectiveDate(date) else null
         runCatching { app.repo.planTrip(origin, destination, date, time, req.mode == TimeMode.ARRIVE) }
             .onSuccess { raw ->
-                // Tiempos a pie por calles reales (si el servidor responde en unos segundos).
-                val it = kotlinx.coroutines.withTimeoutOrNull(8000) {
+                results = raw
+                app.trip.results = raw; app.trip.resultsDate = date
+                app.trip.resultsOrigin = origin; app.trip.resultsDestination = destination
+                if (raw.isEmpty()) error = "No encuentro buses para ese viaje a esa hora. Prueba con otra hora o con otro día."
+                loading = false
+                // Después, tiempos a pie por calles reales (sin hacer esperar).
+                val refined = kotlinx.coroutines.withTimeoutOrNull(15_000) {
                     kotlinx.coroutines.coroutineScope {
                         raw.map { j -> async { runCatching { app.repo.refineWalking(j, app.walking) }.getOrDefault(j) } }.map { d -> d.await() }
                     }
-                } ?: raw
-                results = it
-                app.trip.results = it; app.trip.resultsDate = date
-                app.trip.resultsOrigin = origin; app.trip.resultsDestination = destination
-                if (it.isEmpty()) error = "No encuentro buses para ese viaje a esa hora. Prueba con otra hora o con otro día."
+                }
+                if (refined != null) { results = refined; app.trip.results = refined }
             }
             .onFailure { error = "No se pudo calcular la ruta: ${it.message}" }
         loading = false

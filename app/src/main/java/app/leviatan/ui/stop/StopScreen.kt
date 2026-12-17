@@ -343,7 +343,7 @@ private fun HeroArrival(a: LiveArrival, fetchedAt: Long, now: Long) {
             LiveTag()
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    if (a.minutes == 0 || left == 0L) "Llegando" else "%d:%02d".format(left / 60, left % 60),
+                    if (a.minutes == 0 || left == 0L) "Llegando" else "${(left + 59) / 60}",
                     fontSize = if (a.minutes == 0 || left == 0L) 56.sp else 84.sp,
                     fontWeight = FontWeight.Black,
                     fontFamily = FontFamily.Monospace,

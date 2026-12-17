@@ -439,33 +439,24 @@ class GtfsStore(context: Context) {
      */
     fun tripsForDate(date: Int, offset: Int = 0, minTime: Int = Int.MIN_VALUE): List<RawTrip> {
         val d = db ?: return emptyList()
-        val out = ArrayList<RawTrip>(2000)
-        var cur: String? = null
-        var route = ""; var head = ""; var shape: String? = null
-        val stops = ArrayList<String>(60); val arr = ArrayList<Int>(60); val dep = ArrayList<Int>(60)
-        fun flush() {
-            val id = cur ?: return
-            if (stops.size >= 2 && dep.last() + offset >= minTime) {
-                out += RawTrip(id, route, head, shape, stops.toList(), IntArray(arr.size) { arr[it] + offset }, IntArray(dep.size) { dep[it] + offset })
-            }
-            stops.clear(); arr.clear(); dep.clear()
-        }
+        // Primero los viajes del día y luego sus paradas una a una por el índice (trip_id, seq):
+        // mucho más rápido que un JOIN ordenado de todo stop_times.
+        val trips = ArrayList<Array<String?>>()
         d.rawQuery(
-            "SELECT t.trip_id, t.route_id, t.headsign, t.shape_id, st.stop_id, st.arr, st.dep " +
-                "FROM service_dates sd JOIN trips t ON t.service_id = sd.service_id " +
-                "JOIN stop_times st ON st.trip_id = t.trip_id WHERE sd.date = ? ORDER BY t.trip_id, st.seq",
+            "SELECT trip_id, route_id, headsign, shape_id FROM trips " +
+                "WHERE service_id IN (SELECT service_id FROM service_dates WHERE date = ?)",
             arrayOf(date.toString()),
-        ).use { c ->
-            while (c.moveToNext()) {
-                val id = c.getString(0)
-                if (id != cur) {
-                    flush()
-                    cur = id; route = c.getString(1); head = c.getString(2).orEmpty(); shape = c.getString(3)
-                }
-                stops += c.getString(4); arr += c.getInt(5); dep += c.getInt(6)
+        ).use { c -> while (c.moveToNext()) trips += arrayOf(c.getString(0), c.getString(1), c.getString(2), c.getString(3)) }
+        val out = ArrayList<RawTrip>(trips.size)
+        val stops = ArrayList<String>(60); val arr = ArrayList<Int>(60); val dep = ArrayList<Int>(60)
+        for (t in trips) {
+            stops.clear(); arr.clear(); dep.clear()
+            d.rawQuery("SELECT stop_id, arr, dep FROM stop_times WHERE trip_id = ? ORDER BY seq", arrayOf(t[0])).use { c ->
+                while (c.moveToNext()) { stops += c.getString(0); arr += c.getInt(1); dep += c.getInt(2) }
             }
+            if (stops.size < 2 || dep.last() + offset < minTime) continue
+            out += RawTrip(t[0]!!, t[1].orEmpty(), t[2].orEmpty(), t[3], stops.toList(), IntArray(arr.size) { arr[it] + offset }, IntArray(dep.size) { dep[it] + offset })
         }
-        flush()
         return out
     }
 

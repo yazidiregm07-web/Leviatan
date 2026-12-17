@@ -58,6 +58,8 @@ class TransitRepository(
     init {
         scope.launch(Dispatchers.IO) {
             loadMemory()
+            // Prepara el planificador de hoy para que "¿A dónde vas?" responda al momento.
+            launch(Dispatchers.Default) { runCatching { routerFor(today()) } }
             refreshIfNeeded(force = false)
         }
     }
