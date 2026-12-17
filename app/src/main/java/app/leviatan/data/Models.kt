@@ -44,3 +44,12 @@ data class DataStatus(
     /** Último día (yyyyMMdd) con horarios. */
     val validUntil: Int? = null,
 )
+
+/** Línea con el destino de cada sentido (0 y 1). */
+data class LineInfo(
+    val line: Line,
+    val headsigns: Map<Int, String>,
+)
+
+/** Último directo recibido de una parada. */
+data class CachedLive(val arrivals: List<LiveArrival>, val at: Long)

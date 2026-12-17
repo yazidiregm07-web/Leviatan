@@ -43,14 +43,16 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ Temas Vaporwave, Pinheiro, Azules, Rojos, Blanco y Negro, con modo claro / oscuro / automático, y logo de dragones
 - ✅ Ajustes con fecha de los horarios y "Actualizar ahora"; renovación automática (con datos móviles solo si caducan)
 
-### Fase 1b · Nueva estructura y robustez (siguiente)
-- Pasar a las 5 pestañas y Ajustes en el engranaje
-- Pantalla **Ir a** con Tus paradas y A tu lado; *Casa* y *Trabajo* apuntan de momento a una parada favorita; el buscador de destino y *Mis trayectos* quedan ocultos hasta la fase 3
-- Mapa con indicador *En directo* y tarjeta **Lo más cercano**
-- Pestaña **Paradas** con tarjetas de cercanas
-- Pestaña **Líneas** con buscador, colores y cabecera de cada sentido
-- Directo más claro: guardar el último dato de cada parada y etiquetar cada bus como **En directo** o **Programado**
-- **Copia de seguridad (JSON):** exportar e importar favoritas, Casa, Trabajo y, más adelante, trayectos
+### Fase 1b · Nueva estructura y horarios completos ✅
+- ✅ Pestañas **Ir a**, **Mapa**, **Paradas** y **Líneas**, con Ajustes en el engranaje (la pestaña Widgets llega con los widgets, en la fase 4)
+- ✅ **Ir a**: saludo y fecha, atajos *Cerca de ti*, *Casa* y *Trabajo* (cada uno apunta a una parada), **Tus paradas** con minutos en directo y **A tu lado**. El buscador de destino y *Mis trayectos* aparecen en la fase 3
+- ✅ **Mapa** con *En directo*, tarjeta **Lo más cercano** (metros, minutos a pie y próximos buses)
+- ✅ **Paradas**: buscador, recientes y cercanas en tarjetas
+- ✅ **Líneas**: buscador, colores, destinos de cada sentido y detalle de línea con paradas en orden, cambio de sentido y **horario completo por parada y día**
+- ✅ **Horario completo del día** en cada parada, por línea y destino (hoy, mañana…)
+- ✅ Directo guardado: al volver a una parada se ve el último dato al instante, con "En directo" o "Último directo hace X"
+- ✅ **Ajustes** por secciones: tema, apariencia, estilo de parada (*Completo* o *Minimalista*), margen del aviso de tu bus, Casa y Trabajo, ubicación, horarios cargados, fuentes de datos
+- ✅ **Copia de seguridad (JSON):** exportar e importar favoritas, Casa, Trabajo y tema
 
 ### Fase 2 · Líneas y buses en el mapa
 - Detalle de línea: recorrido en el mapa, paradas en orden y horarios
@@ -79,7 +81,8 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - **Escanear QR** de la parada
 - **Avisos de transporte** (desvíos y obras) con banner en Ir a; falta confirmar la fuente
 - **Interurbanos** de la Xunta (Cangas, Moaña, Redondela, Baiona…), solo horarios
-- Rutas que tienen en cuenta la lluvia, compartir llegada por WhatsApp, Street View de la parada y gallego
+- Rutas que tienen en cuenta la lluvia, compartir llegada por WhatsApp y Street View de la parada
+- **Idioma:** Galego, Castellano o Como el móvil
 
 ## Fuera por ahora
 - Búsqueda con IA

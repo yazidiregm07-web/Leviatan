@@ -4,7 +4,25 @@ import android.annotation.SuppressLint
 import android.graphics.PointF
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import app.leviatan.ui.theme.LiveGreen
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -32,6 +50,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.LeviatanApp
+import app.leviatan.R
+import app.leviatan.ui.components.formatDistance
+import app.leviatan.ui.lists.NextBuses
+import app.leviatan.ui.lists.rememberLive
+import app.leviatan.ui.lists.rememberNearby
 import app.leviatan.data.Stop
 import kotlinx.coroutines.launch
 import org.maplibre.android.camera.CameraPosition
@@ -150,27 +173,98 @@ fun MapScreen(dark: Boolean, onStopClick: (String) -> Unit) {
         if (hasLocation) scope.launch { centerOnUser(map) }
     }
 
+    val nearby = rememberNearby(1)
+    val closest = nearby.stops?.firstOrNull()
+    val live = rememberLive(listOfNotNull(closest?.first))
+    val closestLive = closest?.let { live[it.first.id] }
+    val liveOk = closest == null || closestLive != null || !live.containsKey(closest.first.id)
+
     Box(Modifier.fillMaxSize()) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
-        SmallFloatingActionButton(
-            onClick = {
-                if (app.location.hasPermission()) {
-                    hasLocation = true
-                    scope.launch { centerOnUser(map) }
-                } else {
-                    permissionLauncher.launch(
-                        arrayOf(
-                            android.Manifest.permission.ACCESS_FINE_LOCATION,
-                            android.Manifest.permission.ACCESS_COARSE_LOCATION,
-                        ),
-                    )
-                }
-            },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
+
+        // Marca y estado del directo
+        Row(
+            Modifier.fillMaxWidth().padding(12.dp).align(Alignment.TopCenter),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.MyLocation, contentDescription = "Mi ubicación", tint = MaterialTheme.colorScheme.primary)
+            Pill {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(R.drawable.logo), null,
+                    modifier = Modifier.size(26.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Leviatan", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.weight(1f))
+            Pill {
+                Box(Modifier.size(9.dp).clip(CircleShape).background(if (liveOk) LiveGreen else Color.Gray))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (liveOk) "En directo" else "Sin conexión",
+                    color = if (liveOk) LiveGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
+
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.End) {
+            SmallFloatingActionButton(
+                onClick = {
+                    if (app.location.hasPermission()) {
+                        hasLocation = true
+                        scope.launch { centerOnUser(map) }
+                    } else {
+                        permissionLauncher.launch(
+                            arrayOf(
+                                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                            ),
+                        )
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+            ) {
+                Icon(Icons.Filled.MyLocation, contentDescription = "Mi ubicación", tint = MaterialTheme.colorScheme.primary)
+            }
+            if (closest != null) {
+                Spacer(Modifier.height(10.dp))
+                val (stop, dist) = closest
+                Surface(
+                    onClick = { currentOnClick(stop.id) },
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(Icons.Filled.DirectionsBus, null, tint = MaterialTheme.colorScheme.onPrimary) }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Lo más cercano", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stop.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(formatDistance(dist), fontWeight = FontWeight.Bold)
+                                Text("${(dist / 80).coerceAtLeast(1)} min a pie", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        NextBuses(closestLive, live.containsKey(stop.id))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Pill(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), shadowElevation = 4.dp) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, content = content)
     }
 }
 

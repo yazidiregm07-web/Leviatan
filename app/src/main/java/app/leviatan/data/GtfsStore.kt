@@ -274,6 +274,72 @@ class GtfsStore(context: Context) {
         return out.sortedBy { it.secondsOfDay }.take(limit)
     }
 
+    /** Destinos de cada línea: route_id -> (sentido -> cabecera más habitual). */
+    fun lineHeadsigns(): Map<String, Map<Int, String>> {
+        val d = db ?: return emptyMap()
+        val out = HashMap<String, MutableMap<Int, Pair<String, Int>>>()
+        d.rawQuery(
+            "SELECT route_id, direction, headsign, COUNT(*) FROM trips GROUP BY route_id, direction, headsign",
+            null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                val m = out.getOrPut(c.getString(0)) { HashMap() }
+                val dir = c.getInt(1)
+                val count = c.getInt(3)
+                if ((m[dir]?.second ?: -1) < count) m[dir] = c.getString(2) to count
+            }
+        }
+        return out.mapValues { (_, m) -> m.mapValues { it.value.first } }
+    }
+
+    /** Paradas en orden de una línea y sentido (las del viaje con más paradas). */
+    fun lineStopIds(routeId: String, direction: Int): List<String> {
+        val d = db ?: return emptyList()
+        val trip = d.rawQuery(
+            "SELECT t.trip_id FROM trips t JOIN stop_times st ON st.trip_id = t.trip_id " +
+                "WHERE t.route_id = ? AND t.direction = ? GROUP BY t.trip_id ORDER BY COUNT(*) DESC LIMIT 1",
+            arrayOf(routeId, direction.toString()),
+        ).use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: return emptyList()
+        val out = ArrayList<String>()
+        d.rawQuery("SELECT stop_id FROM stop_times WHERE trip_id = ? ORDER BY seq", arrayOf(trip)).use { c ->
+            while (c.moveToNext()) out += c.getString(0)
+        }
+        return out
+    }
+
+    /** Todas las horas de paso (segundos) de una línea y sentido por una parada en [date]. */
+    fun lineTimesAtStop(routeId: String, direction: Int, stopId: String, date: Int): List<Int> {
+        val d = db ?: return emptyList()
+        val out = ArrayList<Int>()
+        d.rawQuery(
+            "SELECT st.dep FROM stop_times st JOIN trips t ON t.trip_id = st.trip_id " +
+                "WHERE st.stop_id = ? AND t.route_id = ? AND t.direction = ? " +
+                "AND t.service_id IN (SELECT service_id FROM service_dates WHERE date = ?) ORDER BY st.dep",
+            arrayOf(stopId, routeId, direction.toString(), date.toString()),
+        ).use { c -> while (c.moveToNext()) out += c.getInt(0) }
+        return out.distinct()
+    }
+
+    /** Parada de la línea y sentido por la que pasan más viajes (para el horario por defecto). */
+    fun busiestStopId(routeId: String, direction: Int): String? {
+        val d = db ?: return null
+        return d.rawQuery(
+            "SELECT st.stop_id FROM stop_times st JOIN trips t ON t.trip_id = st.trip_id " +
+                "WHERE t.route_id = ? AND t.direction = ? GROUP BY st.stop_id ORDER BY COUNT(*) DESC, MIN(st.seq) LIMIT 1",
+            arrayOf(routeId, direction.toString()),
+        ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }
+
+    /** Días con horario cargado (yyyyMMdd). */
+    fun serviceDates(): List<Int> {
+        val d = db ?: return emptyList()
+        val out = ArrayList<Int>()
+        d.rawQuery("SELECT DISTINCT date FROM service_dates ORDER BY date", null).use { c ->
+            while (c.moveToNext()) out += c.getInt(0)
+        }
+        return out
+    }
+
     companion object {
         /** Quita espacios dobles y tabuladores que trae el GTFS ("Praza de América  1"). */
         fun cleanName(s: String): String = s.replace(Regex("\\s+"), " ").trim()

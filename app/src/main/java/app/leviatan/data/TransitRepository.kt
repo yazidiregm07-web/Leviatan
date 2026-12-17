@@ -39,6 +39,12 @@ class TransitRepository(
     private val _stops = MutableStateFlow<List<Stop>>(emptyList())
     val stops: StateFlow<List<Stop>> = _stops.asStateFlow()
 
+    private val _lines = MutableStateFlow<List<LineInfo>>(emptyList())
+    /** Líneas con viajes, ordenadas (C1, C3…, números, letras). */
+    val lines: StateFlow<List<LineInfo>> = _lines.asStateFlow()
+
+    private val liveCache = java.util.concurrent.ConcurrentHashMap<String, CachedLive>()
+
     @Volatile private var stopsById: Map<String, Stop> = emptyMap()
     @Volatile private var linesById: Map<String, Line> = emptyMap()
     @Volatile private var linesByShort: Map<String, Line> = emptyMap()
@@ -62,6 +68,11 @@ class TransitRepository(
         linesOfStop = store.stopLines().mapValues { (_, ids) ->
             ids.mapNotNull { linesById[it] }.distinctBy { it.shortName }.sortedWith(lineOrder)
         }
+        val heads = store.lineHeadsigns()
+        _lines.value = lines.filter { heads.containsKey(it.id) }
+            .distinctBy { it.shortName.uppercase() }
+            .sortedWith(lineOrder)
+            .map { LineInfo(it, heads[it.id].orEmpty()) }
         stopsById = all.associateBy { it.id }
         searchIndex = all.map { it to normalize(it.name) }
         _stops.value = all
@@ -127,7 +138,43 @@ class TransitRepository(
 
     fun line(shortName: String): Line? = linesByShort[shortName.trim().uppercase()]
 
-    suspend fun liveArrivals(stop: Stop): List<LiveArrival> = live.arrivals(stop.number)
+    suspend fun liveArrivals(stop: Stop): List<LiveArrival> =
+        live.arrivals(stop.number).also { liveCache[stop.id] = CachedLive(it, System.currentTimeMillis()) }
+
+    /** Último directo guardado de una parada (para enseñarlo al instante o sin cobertura). */
+    fun cachedLive(stopId: String): CachedLive? = liveCache[stopId]
+
+    fun lineById(routeId: String): LineInfo? = _lines.value.firstOrNull { it.line.id == routeId }
+
+    suspend fun lineStops(routeId: String, direction: Int): List<Stop> = withContext(Dispatchers.IO) {
+        store.lineStopIds(routeId, direction).mapNotNull { stopsById[it] }
+    }
+
+    suspend fun busiestStop(routeId: String, direction: Int): String? =
+        withContext(Dispatchers.IO) { store.busiestStopId(routeId, direction) }
+
+    /** Horas de paso (segundos desde medianoche) de una línea por una parada en [date]. */
+    suspend fun lineTimes(routeId: String, direction: Int, stopId: String, date: LocalDate): List<Int> =
+        withContext(Dispatchers.IO) { store.lineTimesAtStop(routeId, direction, stopId, date.toInt()) }
+
+    /** Días con horario cargado. */
+    suspend fun serviceDates(): List<LocalDate> = withContext(Dispatchers.IO) {
+        store.serviceDates().mapNotNull { runCatching { LocalDate.parse(it.toString(), DateTimeFormatter.BASIC_ISO_DATE) }.getOrNull() }
+    }
+
+    /** Todas las salidas de una parada en un día, de 00:00 a 23:59 (incluye las de madrugada del día anterior). */
+    suspend fun stopDay(stop: Stop, date: LocalDate): List<ScheduledDeparture> = withContext(Dispatchers.IO) {
+        store.departures(
+            stopId = stop.id,
+            date = date.toInt(),
+            yesterday = date.minusDays(1).toInt(),
+            fromSec = 0,
+            toSec = 86_399,
+            limit = 5000,
+        )
+    }
+
+    private fun LocalDate.toInt(): Int = format(DateTimeFormatter.BASIC_ISO_DATE).toInt()
 
     /** Salidas programadas desde ahora durante [minutes] minutos. */
     suspend fun scheduled(stop: Stop, minutes: Int = 90): List<ScheduledDeparture> = withContext(Dispatchers.IO) {

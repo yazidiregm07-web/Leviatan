@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** Cómo se ve la pantalla de parada. */
+enum class StopStyle(val label: String) { COMPLETO("Completo"), MINIMALISTA("Minimalista") }
+
 /** Paletas de color. Blanco y Negro no tienen variante: son fijos. */
 enum class Palette(val label: String) {
     VAPORWAVE("Vaporwave"),
@@ -42,6 +45,23 @@ class Prefs(context: Context) {
         _palette.value = p
     }
 
+    private val _stopStyle = MutableStateFlow(
+        runCatching { StopStyle.valueOf(sp.getString(KEY_STYLE, null) ?: "") }.getOrDefault(StopStyle.COMPLETO)
+    )
+    val stopStyle: StateFlow<StopStyle> = _stopStyle.asStateFlow()
+
+    fun setStopStyle(v: StopStyle) {
+        sp.edit().putString(KEY_STYLE, v.name).apply(); _stopStyle.value = v
+    }
+
+    private val _alertMinutes = MutableStateFlow(sp.getInt(KEY_ALERT, 5))
+    /** Margen del aviso de tu bus, en minutos (se usa en la fase 4). */
+    val alertMinutes: StateFlow<Int> = _alertMinutes.asStateFlow()
+
+    fun setAlertMinutes(v: Int) {
+        sp.edit().putInt(KEY_ALERT, v).apply(); _alertMinutes.value = v
+    }
+
     private val _favorites = MutableStateFlow(readList(KEY_FAVORITES))
     /** stop_ids favoritos, en el orden en que se añadieron. */
     val favorites: StateFlow<List<String>> = _favorites.asStateFlow()
@@ -63,6 +83,49 @@ class Prefs(context: Context) {
         _recent.value = list
     }
 
+    private val _home = MutableStateFlow(sp.getString(KEY_HOME, null))
+    /** Parada asignada a Casa (stop_id). */
+    val home: StateFlow<String?> = _home.asStateFlow()
+
+    private val _work = MutableStateFlow(sp.getString(KEY_WORK, null))
+    /** Parada asignada a Trabajo (stop_id). */
+    val work: StateFlow<String?> = _work.asStateFlow()
+
+    fun setHome(stopId: String?) {
+        sp.edit().putString(KEY_HOME, stopId).apply(); _home.value = stopId
+    }
+
+    fun setWork(stopId: String?) {
+        sp.edit().putString(KEY_WORK, stopId).apply(); _work.value = stopId
+    }
+
+    /** Copia de seguridad en JSON. Las paradas se guardan por su número de poste. */
+    fun exportJson(numberOf: (String) -> Int?): String {
+        val o = org.json.JSONObject()
+        o.put("app", "leviatan")
+        o.put("version", 1)
+        o.put("favoritas", org.json.JSONArray(_favorites.value.mapNotNull(numberOf)))
+        _home.value?.let(numberOf)?.let { o.put("casa", it) }
+        _work.value?.let(numberOf)?.let { o.put("trabajo", it) }
+        o.put("tema", _palette.value.name)
+        o.put("modo", _theme.value.name)
+        return o.toString(2)
+    }
+
+    /** Restaura una copia. Devuelve cuántas favoritas se importaron. */
+    fun importJson(json: String, idOf: (Int) -> String?): Int {
+        val o = org.json.JSONObject(json)
+        require(o.optString("app") == "leviatan") { "No es una copia de Leviatan" }
+        val favs = o.optJSONArray("favoritas")?.let { a -> (0 until a.length()).mapNotNull { idOf(a.optInt(it)) } }.orEmpty()
+        val merged = (_favorites.value + favs).distinct()
+        writeList(KEY_FAVORITES, merged); _favorites.value = merged
+        if (o.has("casa")) setHome(idOf(o.optInt("casa")))
+        if (o.has("trabajo")) setWork(idOf(o.optInt("trabajo")))
+        runCatching { setPalette(Palette.valueOf(o.optString("tema"))) }
+        runCatching { setTheme(ThemeMode.valueOf(o.optString("modo"))) }
+        return favs.size
+    }
+
     var gtfsLastModified: String?
         get() = sp.getString(KEY_GTFS_LM, null)
         set(v) = sp.edit().putString(KEY_GTFS_LM, v).apply()
@@ -81,6 +144,10 @@ class Prefs(context: Context) {
     private companion object {
         const val KEY_THEME = "theme"
         const val KEY_PALETTE = "palette"
+        const val KEY_HOME = "home"
+        const val KEY_STYLE = "stop_style"
+        const val KEY_ALERT = "alert_minutes"
+        const val KEY_WORK = "work"
         const val KEY_FAVORITES = "favorites"
         const val KEY_RECENT = "recent"
         const val KEY_GTFS_LM = "gtfs_last_modified"

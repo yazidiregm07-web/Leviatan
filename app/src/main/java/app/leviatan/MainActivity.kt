@@ -49,9 +49,16 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import app.leviatan.ui.lists.FavoritesScreen
-import app.leviatan.ui.lists.NearbyScreen
-import app.leviatan.ui.lists.SearchScreen
+import app.leviatan.ui.home.HomeScreen
+import app.leviatan.ui.lines.LineScreen
+import app.leviatan.ui.lines.LinesScreen
+import app.leviatan.ui.lists.StopsScreen
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.IconButton
 import app.leviatan.ui.map.MapScreen
 import app.leviatan.ui.settings.SettingsScreen
 import app.leviatan.ui.stop.StopScreen
@@ -80,11 +87,10 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
+    HOME("home", "Ir a", Icons.AutoMirrored.Filled.DirectionsWalk),
     MAP("map", "Mapa", Icons.Filled.Map),
-    NEARBY("nearby", "Cerca", Icons.Filled.NearMe),
-    SEARCH("search", "Buscar", Icons.Filled.Search),
-    FAVORITES("favorites", "Favoritas", Icons.Filled.Star),
-    SETTINGS("settings", "Ajustes", Icons.Filled.Settings),
+    STOPS("stops", "Paradas", Icons.Filled.Search),
+    LINES("lines", "Líneas", Icons.Filled.DirectionsBus),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -103,11 +109,27 @@ private fun LeviatanRoot(dark: Boolean) {
     }
 
     val openStop: (String) -> Unit = { id -> nav.navigate("stop/$id") }
+    val openLine: (String) -> Unit = { id -> nav.navigate("line/$id") }
 
     Scaffold(
         topBar = {
             if (currentTab != null && currentTab != Tab.MAP) {
-                TopAppBar(title = { Text(currentTab.label, fontWeight = FontWeight.Bold) })
+                TopAppBar(
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Image(painterResource(R.drawable.logo), null, Modifier.size(34.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                if (currentTab == Tab.HOME) "Leviatan" else currentTab.label,
+                                fontWeight = FontWeight.Black,
+                                style = MaterialTheme.typography.headlineSmall,
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Outlined.Settings, "Ajustes") }
+                    },
+                )
             }
         },
         bottomBar = {
@@ -129,14 +151,17 @@ private fun LeviatanRoot(dark: Boolean) {
             AnimatedVisibility(status.updating) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            NavHost(nav, startDestination = Tab.MAP.route, modifier = Modifier.weight(1f)) {
+            NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.weight(1f)) {
+                composable(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }) }
                 composable(Tab.MAP.route) { MapScreen(dark = dark, onStopClick = openStop) }
-                composable(Tab.NEARBY.route) { NearbyScreen(openStop) }
-                composable(Tab.SEARCH.route) { SearchScreen(openStop) }
-                composable(Tab.FAVORITES.route) { FavoritesScreen(openStop) }
-                composable(Tab.SETTINGS.route) { SettingsScreen() }
+                composable(Tab.STOPS.route) { StopsScreen(openStop) }
+                composable(Tab.LINES.route) { LinesScreen(openLine) }
+                composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
                 composable("stop/{id}") { entry ->
                     StopScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
+                }
+                composable("line/{id}") { entry ->
+                    LineScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }, onStopClick = openStop)
                 }
             }
         }

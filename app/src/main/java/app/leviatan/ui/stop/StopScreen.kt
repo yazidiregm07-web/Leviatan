@@ -59,6 +59,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.leviatan.LeviatanApp
+import app.leviatan.data.TransitRepository
+import app.leviatan.ui.components.TimetableGrid
+import app.leviatan.ui.components.dayLabel
+import app.leviatan.ui.lines.prettyName
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
 import app.leviatan.data.LiveArrival
 import app.leviatan.data.ScheduledDeparture
 import app.leviatan.ui.components.LineBadge
@@ -72,6 +79,12 @@ import java.time.format.DateTimeFormatter
 
 private const val REFRESH_MS = 20_000L
 
+private fun lineRank(short: String): String {
+    val first = if (short.startsWith("C")) 0 else if (short.firstOrNull()?.isDigit() == true) 1 else 2
+    val num = short.takeWhile(Char::isDigit).toIntOrNull() ?: 0
+    return "%d%04d%s".format(first, num, short)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StopScreen(stopId: String, onBack: () -> Unit) {
@@ -79,6 +92,7 @@ fun StopScreen(stopId: String, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val favorites by LeviatanApp.instance.prefs.favorites.collectAsStateWithLifecycle()
     val isFav = stopId in favorites
+    val style by LeviatanApp.instance.prefs.stopStyle.collectAsStateWithLifecycle()
 
     // Refresco automático mientras la pantalla está visible.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -153,8 +167,9 @@ fun StopScreen(stopId: String, onBack: () -> Unit) {
                 item { OfflineBanner(state.liveError!!) }
             }
 
+            val minimal = style == app.leviatan.data.StopStyle.MINIMALISTA
             val first = state.live.firstOrNull()
-            if (first != null && state.liveAt != null) {
+            if (first != null && state.liveAt != null && !minimal) {
                 item { HeroArrival(first, state.liveAt!!, now) }
             } else if (!state.loading && state.liveError == null) {
                 item {
@@ -167,9 +182,9 @@ fun StopScreen(stopId: String, onBack: () -> Unit) {
                 }
             }
 
-            val rest = state.live.drop(1)
+            val rest = if (minimal) state.live else state.live.drop(1)
             if (rest.isNotEmpty()) {
-                item { SectionTitle("Después") }
+                item { SectionTitle(if (minimal) "En camino · en directo" else "Después") }
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         rest.forEachIndexed { i, a ->
@@ -183,11 +198,12 @@ fun StopScreen(stopId: String, onBack: () -> Unit) {
             state.liveAt?.let { at ->
                 item {
                     val secs = ((now - at) / 1000).coerceAtLeast(0)
+                    val ago = if (secs < 90) "${secs} s" else "${secs / 60} min"
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(if (state.liveError == null) LiveGreen else Color.Gray))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            "Directo · actualizado hace ${secs}s",
+                            if (state.liveError == null) "En directo · actualizado hace $ago" else "Último directo recibido hace $ago",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -196,12 +212,53 @@ fun StopScreen(stopId: String, onBack: () -> Unit) {
             }
 
             if (state.scheduled.isNotEmpty()) {
-                item { SectionTitle("Horario programado") }
+                item { SectionTitle("Próximas salidas · programado") }
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                         state.scheduled.take(15).forEachIndexed { i, d ->
                             if (i > 0) HorizontalDivider(Modifier.padding(start = 72.dp))
                             ScheduledRow(d)
+                        }
+                    }
+                }
+            }
+
+            // Horario completo del día, agrupado por línea y destino.
+            item { SectionTitle("Horario completo") }
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val today = TransitRepository.today()
+                    state.dates.forEach { d ->
+                        FilterChip(selected = d == state.day, onClick = { vm.selectDay(d) }, label = { Text(dayLabel(d, today)) })
+                    }
+                }
+            }
+            val day = state.dayDepartures
+            if (day == null) {
+                item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+            } else if (day.isEmpty()) {
+                item { Text("No hay salidas este día.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            } else {
+                val groups = day.groupBy { it.line to it.headsign }.entries
+                    .sortedWith(compareBy({ lineRank(it.key.first) }, { it.key.second }))
+                val nowSec = if (state.day == TransitRepository.today()) LocalTime.now(TransitRepository.ZONE).toSecondOfDay() else null
+                items(groups.toList(), key = { "${it.key.first}|${it.key.second}" }) { (key, deps) ->
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                LineBadge(key.first, minWidth = 44.dp)
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    "→ ${prettyName(key.second)}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text("${deps.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            TimetableGrid(deps.map { it.secondsOfDay }.distinct().sorted(), nowSec)
                         }
                     }
                 }
@@ -269,6 +326,7 @@ private fun HeroArrival(a: LiveArrival, fetchedAt: Long, now: Long) {
                 )
             }
             Spacer(Modifier.height(12.dp))
+            LiveTag()
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     if (a.minutes == 0 || left == 0L) "Llegando" else "%d:%02d".format(left / 60, left % 60),
@@ -396,5 +454,19 @@ private fun ScheduledRow(d: ScheduledDeparture) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Composable
+private fun LiveTag() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(LiveGreen))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            "EN DIRECTO",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+        )
     }
 }

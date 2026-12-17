@@ -1,148 +1,317 @@
 package app.leviatan.ui.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.Work
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.BuildConfig
 import app.leviatan.LeviatanApp
 import app.leviatan.data.Palette
+import app.leviatan.data.StopStyle
 import app.leviatan.data.ThemeMode
+import app.leviatan.ui.components.Group
+import app.leviatan.ui.components.GroupDivider
+import app.leviatan.ui.components.SectionHeader
+import app.leviatan.ui.components.SettingRow
+import app.leviatan.ui.components.StopPickerDialog
+import app.leviatan.ui.components.longDate
 import app.leviatan.ui.theme.swatches
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(onBack: () -> Unit) {
     val app = LeviatanApp.instance
+    val context = LocalContext.current
     val theme by app.prefs.theme.collectAsStateWithLifecycle()
     val palette by app.prefs.palette.collectAsStateWithLifecycle()
+    val style by app.prefs.stopStyle.collectAsStateWithLifecycle()
+    val alert by app.prefs.alertMinutes.collectAsStateWithLifecycle()
+    val favorites by app.prefs.favorites.collectAsStateWithLifecycle()
+    val home by app.prefs.home.collectAsStateWithLifecycle()
+    val work by app.prefs.work.collectAsStateWithLifecycle()
     val status by app.repo.status.collectAsStateWithLifecycle()
     val stops by app.repo.stops.collectAsStateWithLifecycle()
+    var picking by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text("Tema", style = MaterialTheme.typography.titleMedium)
-        Palette.entries.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { p ->
-                    PaletteCard(p, selected = p == palette, modifier = Modifier.weight(1f)) { app.prefs.setPalette(p) }
-                }
-            }
-        }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) runCatching {
+            val json = app.prefs.exportJson { id -> app.repo.stop(id)?.number }
+            context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+        }.onSuccess { Toast.makeText(context, "Copia guardada", Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(context, "No se pudo guardar: ${it.message}", Toast.LENGTH_LONG).show() }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val json = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }.orEmpty()
+            app.prefs.importJson(json) { n -> app.repo.stopByNumber(n)?.id }
+        }.onSuccess { Toast.makeText(context, "Copia restaurada ($it favoritas)", Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(context, "No se pudo leer: ${it.message}", Toast.LENGTH_LONG).show() }
+    }
 
-        val fixed = palette == Palette.BLANCO || palette == Palette.NEGRO
-        Text("Modo", style = MaterialTheme.typography.titleMedium)
-        val options = listOf(ThemeMode.SYSTEM to "Automático", ThemeMode.LIGHT to "Claro", ThemeMode.DARK to "Oscuro")
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            options.forEachIndexed { i, (mode, label) ->
-                SegmentedButton(
-                    selected = !fixed && theme == mode,
-                    onClick = { app.prefs.setTheme(mode) },
-                    enabled = !fixed,
-                    shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                ) { Text(label) }
-            }
-        }
-        if (fixed) {
-            Text(
-                "${palette.label} siempre es ${if (palette == Palette.BLANCO) "claro" else "oscuro"}.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Ajustes") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
             )
-        }
-
-        Text("Horarios", style = MaterialTheme.typography.titleMedium)
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("${stops.size} paradas de Vitrasa")
-                val until = status.validUntil?.let {
-                    runCatching {
-                        LocalDate.parse(it.toString(), DateTimeFormatter.BASIC_ISO_DATE)
-                            .format(DateTimeFormatter.ofPattern("d/M/yyyy"))
-                    }.getOrNull()
-                }
-                Text(if (until != null) "Horarios cargados hasta el $until" else "Sin horarios cargados")
-                Text(
-                    "El Concello publica solo los próximos días, así que la app los renueva sola cuando abre.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                status.error?.let {
-                    Text("Último error: $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { app.repo.refresh(force = true) }, enabled = !status.updating) {
-                        Text(if (status.updating) "Actualizando…" else "Actualizar ahora")
+        },
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        ) {
+            SectionHeader("Tema")
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Palette.entries.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { p ->
+                            PaletteCard(p, selected = p == palette, modifier = Modifier.weight(1f)) { app.prefs.setPalette(p) }
+                        }
                     }
                 }
             }
-        }
 
-        Text("Fuentes", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Tiempos en directo y horarios: datos abiertos del Concello de Vigo (datos.vigo.org).\n" +
-                "Mapa: © colaboradores de OpenStreetMap, teselas de OpenFreeMap.\n" +
-                "Leviatan es una app personal y no está relacionada con Vitrasa.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            SectionHeader("Apariencia")
+            val fixed = palette == Palette.BLANCO || palette == Palette.NEGRO
+            Choice(
+                options = listOf(ThemeMode.DARK to "Oscuro", ThemeMode.LIGHT to "Claro", ThemeMode.SYSTEM to "Como el móvil"),
+                selected = if (fixed) null else theme,
+                enabled = !fixed,
+                onSelect = app.prefs::setTheme,
+            )
+            if (fixed) Hint("${palette.label} siempre es ${if (palette == Palette.BLANCO) "claro" else "oscuro"}.")
+
+            SectionHeader("Estilo de las paradas")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StopStyle.entries.forEach { s ->
+                    StyleCard(s, selected = s == style, modifier = Modifier.weight(1f)) { app.prefs.setStopStyle(s) }
+                }
+            }
+            Hint(
+                if (style == StopStyle.COMPLETO) "Completo: minutos en grande y el bus acercándose."
+                else "Minimalista: solo la lista de buses, más compacta.",
+            )
+
+            SectionHeader("Aviso de tu bus")
+            Choice(
+                options = listOf(2 to "2 min", 5 to "5 min", 10 to "10 min"),
+                selected = alert,
+                onSelect = app.prefs::setAlertMinutes,
+            )
+            Hint("Margen con el que te avisaremos antes de que pase tu bus, contando lo que tienes que andar. Se usará con «Voy a hacerla» cuando lleguen los avisos.")
+
+            SectionHeader("Tus datos")
+            Group {
+                SettingRow(Icons.Outlined.StarOutline, "Paradas favoritas", "${favorites.size}")
+                GroupDivider()
+                SettingRow(
+                    Icons.Outlined.Home, "Casa",
+                    home?.let { app.repo.stop(it)?.let { s -> "${s.name} · ${s.number}" } } ?: "Sin guardar",
+                    onClick = { picking = "home" },
+                )
+                GroupDivider()
+                SettingRow(
+                    Icons.Outlined.Work, "Trabajo",
+                    work?.let { app.repo.stop(it)?.let { s -> "${s.name} · ${s.number}" } } ?: "Sin guardar",
+                    onClick = { picking = "work" },
+                )
+                GroupDivider()
+                SettingRow(
+                    Icons.Outlined.Upload, "Exportar copia de seguridad",
+                    "Favoritas, Casa, Trabajo y tema en un archivo",
+                    onClick = { exportLauncher.launch("leviatan-copia-${LocalDate.now()}.json") },
+                )
+                GroupDivider()
+                SettingRow(
+                    Icons.Outlined.Download, "Importar copia de seguridad",
+                    onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                )
+            }
+
+            SectionHeader("Ubicación")
+            Group {
+                val granted = app.location.hasPermission()
+                SettingRow(
+                    Icons.Outlined.LocationOn,
+                    if (granted) "Ubicación activada" else "Ubicación desactivada",
+                    if (granted) "Solo mientras usas la app" else "Toca para dar permiso en los ajustes del móvil",
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                        )
+                    },
+                )
+            }
+
+            SectionHeader("Horarios")
+            Group {
+                val until = status.validUntil?.let {
+                    runCatching { longDate(LocalDate.parse(it.toString(), DateTimeFormatter.BASIC_ISO_DATE)) }.getOrNull()
+                }
+                SettingRow(
+                    Icons.Outlined.Schedule,
+                    "Horarios cargados",
+                    (if (until != null) "Hasta el ${until.replaceFirstChar { it.lowercase() }}" else "Sin horarios") +
+                        " · ${stops.size} paradas · se renuevan solos",
+                )
+                GroupDivider()
+                SettingRow(
+                    Icons.Outlined.Refresh,
+                    if (status.updating) "Buscando horarios nuevos…" else "Buscar horarios nuevos",
+                    status.error?.let { "Último error: $it" },
+                    onClick = if (status.updating) null else ({ app.repo.refresh(force = true) }),
+                )
+            }
+
+            SectionHeader("Fuentes de datos")
+            Group {
+                Source("Horarios, paradas y líneas", "Concello de Vigo · datos abiertos · ODC-BY")
+                GroupDivider()
+                Source("Tiempos de llegada en directo", "Concello de Vigo (datos.vigo.org)")
+                GroupDivider()
+                Source("Mapa y calles", "© colaboradores de OpenStreetMap · ODbL · teselas de OpenFreeMap")
+            }
+
+            Spacer(Modifier.height(24.dp))
+            Text(
+                "Leviatan ${BuildConfig.VERSION_NAME}\nApp personal: no es una app oficial de Vitrasa ni del Concello de Vigo.\n" +
+                    "Los tiempos y posiciones de los autobuses son estimaciones.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+
+    when (picking) {
+        "home" -> StopPickerDialog(
+            "Parada de Casa",
+            onDismiss = { picking = null },
+            onPick = { app.prefs.setHome(it.id); picking = null },
+            onClear = if (home != null) ({ app.prefs.setHome(null); picking = null }) else null,
         )
-        Text("Versión ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        "work" -> StopPickerDialog(
+            "Parada de Trabajo",
+            onDismiss = { picking = null },
+            onPick = { app.prefs.setWork(it.id); picking = null },
+            onClear = if (work != null) ({ app.prefs.setWork(null); picking = null }) else null,
+        )
     }
 }
 
 @Composable
-private fun PaletteCard(p: Palette, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+private fun Hint(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
+    )
+}
+
+@Composable
+private fun <T> Choice(options: List<Pair<T, String>>, selected: T?, enabled: Boolean = true, onSelect: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, (value, label) ->
+            SegmentedButton(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                enabled = enabled,
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                icon = {},
+            ) { Text(label, maxLines = 1) }
+        }
+    }
+}
+
+@Composable
+private fun Source(title: String, subtitle: String) {
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SelectableCard(selected: Boolean, modifier: Modifier, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
     Column(
         modifier
             .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .border(
                 width = if (selected) 2.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
                 shape = shape,
             )
             .clickable(onClick = onClick)
             .padding(12.dp),
-    ) {
+    ) { content() }
+}
+
+@Composable
+private fun PaletteCard(p: Palette, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    SelectableCard(selected, modifier, onClick) {
         Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
             p.swatches().forEach { color ->
                 Box(
-                    Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(color)
+                    Modifier.size(24.dp).clip(CircleShape).background(color)
                         .border(1.dp, Color.Gray.copy(alpha = 0.3f), CircleShape),
                 )
             }
@@ -153,5 +322,28 @@ private fun PaletteCard(p: Palette, selected: Boolean, modifier: Modifier = Modi
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         )
+    }
+}
+
+/** Miniatura del estilo de parada. */
+@Composable
+private fun StyleCard(s: StopStyle, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    SelectableCard(selected, modifier, onClick) {
+        Column(
+            Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.background).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val bar = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+            if (s == StopStyle.COMPLETO) {
+                Box(Modifier.width(56.dp).height(18.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.primary))
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.secondary))
+                Box(Modifier.fillMaxWidth(0.8f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(bar))
+            } else {
+                repeat(4) { Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(bar)) }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(s.label, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
     }
 }
