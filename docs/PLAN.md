@@ -77,9 +77,12 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ (v0.6.0) En la parada, tocar un bus abre por dónde viene (mapa), cuándo llega y su recorrido desde tu parada
 
 ### Pendientes (apuntado 17/12, esperando capturas de Yaraiko)
-- Detalle de ruta / navegación: poder agrandar o achicar el mapa (cambiar su tamaño en pantalla)
-- Buscador: las opciones de guardar ubicación (Casa/Trabajo) salen duplicadas
+- Detalle de ruta / navegación: el mapa sale pequeño; poder agrandarlo o achicarlo (p. ej. arrastrando el borde o a pantalla completa)
+- Inicio: dos filas de chips con Casa/Trabajo repetidos ("Casa" y "Guardar Casa"/"Guardar Trabajo"): dejar una sola fila
 - Optimizar la app en general para que vaya más fluida
+- Visto en las capturas: en el detalle, muchos loros de parada tapan el recorrido (mostrar solo subida/bajada o hacerlos más pequeños)
+- Visto en las capturas: una ruta avisa del bus "en 6 min" en directo cuando andar hasta la parada son 10 min; avisar o descartar si ya no da tiempo
+- Capturas en la carpeta del proyecto: pendientes/
 
 ### Fase 4 · Viaje en curso, avisos y widgets
 - Botón **Voy a hacerla** que activa **Tu viaje**: "Bájate en X", hora de llegada, paradas que faltan y barra origen → destino
