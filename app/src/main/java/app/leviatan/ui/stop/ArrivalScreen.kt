@@ -50,6 +50,7 @@ import app.leviatan.data.LiveArrival
 import app.leviatan.data.RouteShape
 import app.leviatan.ui.components.LineBadge
 import app.leviatan.ui.components.formatDistance
+import app.leviatan.ui.components.movingBuses
 import app.leviatan.ui.components.lineColor
 import app.leviatan.ui.map.TransitMap
 import kotlinx.coroutines.delay
@@ -117,7 +118,7 @@ fun ArrivalScreen(stopId: String, line: String, headsign: String, dark: Boolean,
                     t?.ahead?.takeIf { it.size >= 2 }?.let { RouteShape(it, t.color, dashed = true) },
                     t?.approach?.takeIf { it.size >= 2 }?.let { RouteShape(it, t.color) },
                 ),
-                buses = listOfNotNull(t?.bus),
+                buses = movingBuses(listOfNotNull(t?.bus)),
                 highlightStopId = stop.id,
                 fitTo = fit,
                 showUserLocation = true,

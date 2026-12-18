@@ -49,11 +49,18 @@ import kotlinx.coroutines.delay
  * Valor null = sin directo; ausente = cargando.
  */
 @Composable
-fun rememberLive(stops: List<Stop>, periodMs: Long = 30_000): SnapshotStateMap<String, List<LiveArrival>?> {
+fun rememberLive(stops: List<Stop>, periodMs: Long = 15_000): SnapshotStateMap<String, List<LiveArrival>?> {
     val repo = LeviatanApp.instance.repo
     val map = remember {
         mutableStateMapOf<String, List<LiveArrival>?>().apply {
-            stops.forEach { s -> repo.cachedLive(s.id)?.let { put(s.id, it.arrivals) } }
+            // Lo guardado se descuenta con el tiempo que ha pasado, y si es viejo no se enseña.
+            val now = System.currentTimeMillis()
+            stops.forEach { s ->
+                repo.cachedLive(s.id)?.takeIf { now - it.at < 3 * 60_000 }?.let { c ->
+                    val gone = ((now - c.at) / 60_000).toInt()
+                    put(s.id, c.arrivals.map { it.copy(minutes = (it.minutes - gone).coerceAtLeast(0)) })
+                }
+            }
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

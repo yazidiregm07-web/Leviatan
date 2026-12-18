@@ -131,7 +131,8 @@ fun StopsScreen(onStopClick: (String) -> Unit) {
                             .setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
                             .setPrompt("Apunta al QR del poste de la parada")
                             .setBeepEnabled(false)
-                            .setOrientationLocked(false),
+                            .setOrientationLocked(true)
+                            .setCaptureActivity(PortraitCaptureActivity::class.java),
                     )
                 },
                 modifier = Modifier.fillMaxWidth(),

@@ -91,7 +91,60 @@ data class BusPosition(
     val minutes: Int,
     /** Metros a lo largo del recorrido (para ordenar y quitar duplicados). */
     val along: Double = 0.0,
+    /** Recorrido por el que avanza (para moverlo entre lecturas del directo). */
+    val track: Polyline? = null,
+    /** Hasta dónde puede avanzar como mucho (la parada a la que llega). */
+    val limit: Double = Double.MAX_VALUE,
+    /** Velocidad prevista en m/s. */
+    val speed: Double = 0.0,
+    /** Momento de la lectura del directo. */
+    val at: Long = System.currentTimeMillis(),
+    /** Identifica el mismo bus entre lecturas. */
+    val key: String = "",
 )
+
+/**
+ * Predicción del movimiento de un bus entre lecturas del directo (que llegan cada 30–60 s
+ * y en minutos enteros).
+ */
+object BusPredictor {
+    /** Velocidad para cubrir [meters] en el tiempo que da el directo (mitad del minuto incluida). */
+    fun etaSpeed(meters: Int, minutes: Int): Double {
+        if (meters <= 0) return 0.0
+        val sec = if (minutes <= 0) 30.0 else minutes * 60.0 + 30.0
+        return (meters / sec).coerceIn(1.0, 12.0)
+    }
+
+    /**
+     * Mezcla la velocidad del directo con la observada entre dos lecturas del mismo bus
+     * (si es creíble), para que avance a su ritmo real.
+     */
+    fun blend(eta: Double, prevAlong: Double?, prevAt: Long?, along: Double, at: Long): Double {
+        if (prevAlong == null || prevAt == null) return eta
+        val dt = (at - prevAt) / 1000.0
+        if (dt < 8 || dt > 180) return eta
+        val obs = (along - prevAlong) / dt
+        if (obs < 0.3 || obs > 16) return eta
+        return 0.55 * eta + 0.45 * obs
+    }
+
+    /** Dónde debería ir el bus ahora, sin pasar de su parada. */
+    fun predict(b: BusPosition, now: Long): Double {
+        if (b.track == null || b.along < 0) return b.along
+        val dt = ((now - b.at) / 1000.0).coerceIn(0.0, 90.0)
+        return (b.along + b.speed * dt).coerceAtMost(b.limit)
+    }
+
+    /**
+     * Posición a enseñar: va hacia la predicción sin saltos. Si la nueva lectura lo pone
+     * un poco por detrás, se queda quieto en vez de retroceder.
+     */
+    fun smooth(shown: Double?, target: Double): Double = when {
+        shown == null || kotlin.math.abs(target - shown) > 700 -> target
+        target < shown && shown - target < 150 -> shown
+        else -> shown + (target - shown) * 0.45
+    }
+}
 
 /** Recorrido de una línea listo para dibujar. */
 data class RouteShape(val points: List<DoubleArray>, val color: Long, val dashed: Boolean = false)

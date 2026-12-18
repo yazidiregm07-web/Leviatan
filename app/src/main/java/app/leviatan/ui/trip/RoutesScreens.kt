@@ -187,7 +187,7 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
     val firstStops = remember(results) {
         results.mapNotNull { j -> j.buses.firstOrNull()?.from?.stopId }.distinct().take(6).mapNotNull { app.repo.stop(it) }
     }
-    val live = if (req.mode == TimeMode.NOW) rememberLive(firstStops, 30_000) else null
+    val live = if (req.mode == TimeMode.NOW) rememberLive(firstStops, 10_000) else null
 
     Scaffold(
         topBar = {
@@ -448,7 +448,7 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
     val legStops = remember(journey) { journey.buses.flatMap { it.stopIds }.distinct().mapNotNull { app.repo.stop(it) } }
     val boardStops = remember(journey) { journey.buses.mapNotNull { b -> b.from.stopId?.let { app.repo.stop(it) } }.distinct() }
     val isToday = app.trip.resultsDate == TransitRepository.today()
-    val live = if (isToday) rememberLive(boardStops, 30_000) else null
+    val live = if (isToday) rememberLive(boardStops, 10_000) else null
     val guiding = active?.journey == journey
     LaunchedEffect(active?.walkPaths) { active?.walkPaths?.let { if (guiding && it.isNotEmpty()) walkPaths = walkPaths + it } }
     val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(

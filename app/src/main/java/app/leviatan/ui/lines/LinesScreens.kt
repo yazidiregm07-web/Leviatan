@@ -339,7 +339,7 @@ private fun LineTimetable(info: LineInfo, dir: Int, stops: List<Stop>) {
     }
 }
 
-/** Recorrido de la línea con sus paradas y los buses (posición estimada, cada 30 s). */
+/** Recorrido de la línea con sus paradas y los buses (posición estimada: directo cada 15 s y movimiento previsto entre medias). */
 @Composable
 private fun LineMap(info: LineInfo, dir: Int, stops: List<Stop>, dark: Boolean, onStopClick: (String) -> Unit) {
     val repo = LeviatanApp.instance.repo
@@ -353,7 +353,7 @@ private fun LineMap(info: LineInfo, dir: Int, stops: List<Stop>, dark: Boolean, 
             while (true) {
                 buses = repo.lineBuses(info.line.id, dir, stops)
                 loading = false
-                kotlinx.coroutines.delay(30_000)
+                kotlinx.coroutines.delay(15_000)
             }
         }
     }
@@ -363,7 +363,7 @@ private fun LineMap(info: LineInfo, dir: Int, stops: List<Stop>, dark: Boolean, 
             dark = dark,
             stops = stops,
             routes = listOfNotNull(shape),
-            buses = buses,
+            buses = app.leviatan.ui.components.movingBuses(buses),
             fitTo = shape?.points ?: stops.map { doubleArrayOf(it.lat, it.lon) },
             showUserLocation = true,
             stopLabelsMinZoom = 14.5f,

@@ -276,7 +276,11 @@ class TransitRepository(
         if (at - meters >= -100) {
             val from = (at - meters).coerceAtLeast(0.0)
             val p = poly.pointAt(from)
-            bus = BusPosition(p[0], p[1], a.line, a.headsign, a.minutes, from)
+            bus = BusPosition(
+                p[0], p[1], a.line, a.headsign, a.minutes, from,
+                track = poly, limit = at, speed = BusPredictor.etaSpeed(a.meters, a.minutes),
+                key = "${a.line}|${a.headsign}|${a.minutes / 8}",
+            )
             approach += p
             for (i in poly.points.indices) if (poly.cumulative[i] in from..at) approach += poly.points[i]
             approach += poly.pointAt(at)
@@ -330,7 +334,10 @@ class TransitRepository(
                     arrivals.map { a ->
                         val d = at - a.meters
                         val p = poly.pointAt(d)
-                        BusPosition(p[0], p[1], a.line, a.headsign, a.minutes, d)
+                        BusPosition(
+                            p[0], p[1], a.line, a.headsign, a.minutes, d,
+                            track = poly, limit = at, speed = BusPredictor.etaSpeed(a.meters, a.minutes),
+                        )
                     }.filter { it.along >= -50 }
                 }
             }.flatMap { it.await() }
@@ -340,7 +347,7 @@ class TransitRepository(
         for (b in found.sortedBy { it.along }) {
             if (out.none { kotlin.math.abs(it.along - b.along) < 350 }) out += b
         }
-        out
+        out.mapIndexed { i, b -> b.copy(key = "${b.line}|$i") }
     }
 
     private fun LocalDate.toInt(): Int = format(DateTimeFormatter.BASIC_ISO_DATE).toInt()

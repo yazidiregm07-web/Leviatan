@@ -70,3 +70,24 @@ class LeaveAtTest {
         assertEquals(GuidanceKind.WALK, GuidanceEngine.leaveAt(g, 0, 9 * 60, "10", "X").kind)
     }
 }
+
+class BusPredictorTest {
+    private val track = Polyline(listOf(doubleArrayOf(42.23, -8.72), doubleArrayOf(42.24, -8.72)))
+
+    @Test
+    fun movesTowardsStopWithoutPassingIt() {
+        val sp = BusPredictor.etaSpeed(600, 2) // 600 m en 2,5 min -> 4 m/s
+        assertEquals(4.0, sp, 0.01)
+        val b = BusPosition(0.0, 0.0, "10", "X", 2, along = 500.0, track = track, limit = 1100.0, speed = sp, at = 0)
+        assertEquals(620.0, BusPredictor.predict(b, 30_000), 0.5)
+        assertEquals(860.0, BusPredictor.predict(b, 10_000_000), 0.5) // como mucho 90 s sin lectura nueva
+        assertEquals(600.0, BusPredictor.predict(b.copy(limit = 600.0), 60_000), 0.5)
+    }
+
+    @Test
+    fun blendsObservedSpeedAndNeverJumpsBack() {
+        assertEquals(0.55 * 4 + 0.45 * 6, BusPredictor.blend(4.0, 100.0, 0, 280.0, 30_000), 0.01)
+        assertEquals(4.0, BusPredictor.blend(4.0, 100.0, 0, 90.0, 30_000), 0.01) // retroceso: se ignora
+        assertEquals(500.0, BusPredictor.smooth(500.0, 420.0), 0.01)
+    }
+}

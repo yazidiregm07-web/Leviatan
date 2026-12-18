@@ -19,6 +19,8 @@ data class Guidance(
     val metersLeft: Int? = null,
     /** Lejos del camino a pie (para recalcular el tramo). */
     val offRoute: Boolean = false,
+    /** true si [metersLeft] se midió por las calles (si no, es en línea recta). */
+    val streetMeters: Boolean = false,
 ) {
     companion object {
         val LOCATING = Guidance("Buscando tu ubicación…", "", GuidanceKind.LOCATING)
@@ -31,10 +33,16 @@ object GuidanceEngine {
      * Antes de subir al bus: si todavía sobra tiempo, en vez de "Espera" o "Camina" se dice
      * a qué hora salir. [busInSec] son los segundos hasta que pasa el bus (directo o programado).
      */
-    fun leaveAt(g: Guidance, nowSec: Int, busInSec: Int, line: String, stopName: String, marginSec: Int = 60): Guidance {
+    /** Paso tranquilo con cuestas (Vigo): 1,2 m/s. En línea recta se cuenta un 35 % más por las calles. */
+    fun walkSeconds(g: Guidance): Int {
+        val m = (g.metersLeft ?: 0).toDouble()
+        return ((if (g.streetMeters) m else m * 1.35) / 1.2).toInt()
+    }
+
+    fun leaveAt(g: Guidance, nowSec: Int, busInSec: Int, line: String, stopName: String, marginSec: Int = 90): Guidance {
         // Solo antes de echar a andar: si ya estás en la parada, toca esperar, no «salir».
         if (g.kind != GuidanceKind.WALK) return g
-        val walkSec = ((g.metersLeft ?: 0) / 1.25).toInt()
+        val walkSec = walkSeconds(g)
         val slack = busInSec - walkSec - marginSec
         if (slack < 90) return g
         val walkMin = (walkSec + 59) / 60
@@ -117,7 +125,7 @@ object GuidanceEngine {
                             val toStep = (line.locate(st.lat, st.lon) - me).roundToInt().coerceAtLeast(0)
                             val title = if (toStep < 15) st.text else "En ${meters(toStep)}, ${st.text.replaceFirstChar { it.lowercase() }}"
                             val p = progressAt(next.start + ((next.end - next.start) * (me / line.length.coerceAtLeast(1.0))).toInt())
-                            return Guidance(title, "Hasta ${next.to.name}: ${meters(left)}", GuidanceKind.WALK, idx, p, left)
+                            return Guidance(title, "Hasta ${next.to.name}: ${meters(left)}", GuidanceKind.WALK, idx, p, left, streetMeters = true)
                         }
                     }
                 }

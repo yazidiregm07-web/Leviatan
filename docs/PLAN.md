@@ -128,6 +128,12 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ Directo cada 10 s (el Concello recalcula cada 30–60 s) con cuenta atrás segundo a segundo
 - ✅ Arreglo: «Aún no hace falta salir» con el bus a 1 min (la guía se recalcula cada 10 s y tras cada directo)
 
+### v1.1.1 · Directo y avisos más precisos ✅
+- ✅ QR en vertical
+- ✅ Directo cada 10 s en paradas, rutas y viaje (15 s en listas y mapa de línea); lo guardado se descuenta con el tiempo y si tiene más de 3 min no se enseña
+- ✅ Buses que avanzan solos por el mapa entre lecturas: velocidad prevista con los metros y minutos del directo, afinada con lo que el bus se ha movido de verdad, sin pasar de la parada ni retroceder
+- ✅ «Sal a las» / «¡Sal ya!»: tiempo andando por las calles desde tu ubicación (1,2 m/s por las cuestas; +35 % si solo hay línea recta) y 1,5 min de margen
+
 ### Fase 5 · Extras
 - ✅ (v1.0.0) **Escanear QR** de la parada (pestaña Paradas)
 - ✅ (v1.0.0) **Compartir llegada** por WhatsApp o cualquier app (detalle de la ruta)

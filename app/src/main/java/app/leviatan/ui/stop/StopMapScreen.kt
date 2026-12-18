@@ -87,7 +87,7 @@ fun StopMapScreen(stopId: String, dark: Boolean, onBack: () -> Unit) {
                 dark = dark,
                 stops = listOf(stop),
                 routes = routes,
-                buses = buses,
+                buses = app.leviatan.ui.components.movingBuses(buses),
                 highlightStopId = stop.id,
                 fitTo = fit,
                 showUserLocation = true,

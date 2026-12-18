@@ -111,12 +111,12 @@ class TripService : Service() {
 
     private suspend fun run() {
         val app = LeviatanApp.instance
-        // Directo del próximo bus cada 12 s.
+        // Directo del próximo bus cada 10 s.
         scope.launch {
             while (isActive) {
                 val t = TripTracker.active.value ?: break
                 runCatching { refreshLive(t) }
-                delay(12_000)
+                delay(10_000)
             }
         }
         // Sin moverse no llegan posiciones nuevas: se recalcula igual cada 10 s con la última,
@@ -223,7 +223,7 @@ class TripService : Service() {
         val line = t.nextBusLine ?: return
         // Antes de subir: ¿te da tiempo andando?
         if (g.kind == GuidanceKind.WALK && g.metersLeft != null && bus != null && t.journey.legs.indexOf(bus) == g.legIndex + 1) {
-            val walkMin = (g.metersLeft / 1.25 / 60).toInt() + 1
+            val walkMin = (GuidanceEngine.walkSeconds(g) + 59) / 60 + 1
             when {
                 live < walkMin - 1 -> once("miss:$busKey:$live") {
                     val nextOne = lastLiveList.firstOrNull { it >= walkMin }
