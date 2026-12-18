@@ -21,6 +21,8 @@ class LeviatanApp : Application() {
     val geocoder = app.leviatan.data.Geocoder()
     val trip = app.leviatan.data.TripState()
     val walking = app.leviatan.data.Walking()
+    lateinit var alerts: app.leviatan.data.Alerts
+        private set
 
     val appScope = CoroutineScope(SupervisorJob())
 
@@ -30,6 +32,10 @@ class LeviatanApp : Application() {
         MapLibre.getInstance(this)
         prefs = Prefs(this)
         location = LocationProvider(this)
+        alerts = app.leviatan.data.Alerts(cacheDir) { html ->
+            androidx.core.text.HtmlCompat.fromHtml(html, androidx.core.text.HtmlCompat.FROM_HTML_MODE_COMPACT)
+                .toString().replace(Regex("[ \\t\\u00A0]+"), " ").replace(Regex("\\s*\\n\\s*"), "\n").trim()
+        }
         val connectivity = getSystemService(android.net.ConnectivityManager::class.java)
         repo = TransitRepository(GtfsStore(this), LiveApi(), prefs, appScope) {
             connectivity?.isActiveNetworkMetered ?: false

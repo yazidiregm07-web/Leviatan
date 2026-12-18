@@ -1,5 +1,8 @@
 package app.leviatan
 
+import app.leviatan.ui.alerts.AlertsBanner
+import app.leviatan.ui.alerts.AlertsScreen
+import app.leviatan.ui.alerts.alertsText
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -42,6 +45,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -114,6 +119,11 @@ private fun LeviatanRoot(dark: Boolean) {
     }
 
     val openStop: (String) -> Unit = { id -> nav.navigate("stop/$id") }
+    // Avisos de Vitrasa y cortes de tráfico: se refrescan al abrir la app (como mucho cada 20 min).
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { app.alerts.refresh() }
+    }
     val openLine: (String) -> Unit = { id -> nav.navigate("line/$id") }
 
     Scaffold(
@@ -157,7 +167,7 @@ private fun LeviatanRoot(dark: Boolean) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.weight(1f)) {
-                composable(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }, onOpenPlace = { nav.navigate("place/$it") }, onSearch = { nav.navigate("routes") }) }
+                composable(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }, onOpenPlace = { nav.navigate("place/$it") }, onSearch = { nav.navigate("routes") }, onOpenAlerts = { nav.navigate("alerts?line=") }) }
                 composable(Tab.MAP.route) { MapScreen(dark = dark, onStopClick = openStop, onLineClick = openLine) }
                 composable(Tab.STOPS.route) { StopsScreen(openStop) }
                 composable(Tab.LINES.route) { LinesScreen(openLine) }
@@ -172,12 +182,16 @@ private fun LeviatanRoot(dark: Boolean) {
                         dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop,
                     )
                 }
+                composable("alerts?line={line}") { entry ->
+                    AlertsScreen(entry.arguments?.getString("line"), dark = dark, onBack = { nav.popBackStack() }, onLineClick = openLine)
+                }
                 composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
                 composable("stop/{id}") { entry ->
                     val id = entry.arguments?.getString("id").orEmpty()
                     StopScreen(
                         id, onBack = { nav.popBackStack() }, onOpenMap = { nav.navigate("stopmap/$id") },
                         onOpenArrival = { a -> nav.navigate("arrival/$id/${android.net.Uri.encode(a.line)}/${android.net.Uri.encode(a.headsign)}") },
+                        onOpenAlerts = { nav.navigate("alerts?line=") },
                     )
                 }
                 composable("place/{which}") { entry ->
@@ -187,7 +201,10 @@ private fun LeviatanRoot(dark: Boolean) {
                     StopMapScreen(entry.arguments?.getString("id").orEmpty(), dark = dark, onBack = { nav.popBackStack() })
                 }
                 composable("line/{id}") { entry ->
-                    LineScreen(entry.arguments?.getString("id").orEmpty(), dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop)
+                    LineScreen(
+                        entry.arguments?.getString("id").orEmpty(), dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop,
+                        onOpenAlerts = { l -> nav.navigate("alerts?line=${android.net.Uri.encode(l)}") },
+                    )
                 }
             }
         }

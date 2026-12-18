@@ -1,5 +1,8 @@
 package app.leviatan.ui.lines
 
+import app.leviatan.ui.alerts.AlertsBanner
+import app.leviatan.ui.alerts.AlertsScreen
+import app.leviatan.ui.alerts.alertsText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -155,7 +158,7 @@ fun prettyName(s: String): String =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LineScreen(routeId: String, dark: Boolean, onBack: () -> Unit, onStopClick: (String) -> Unit) {
+fun LineScreen(routeId: String, dark: Boolean, onBack: () -> Unit, onStopClick: (String) -> Unit, onOpenAlerts: (String) -> Unit = {}) {
     val repo = LeviatanApp.instance.repo
     val info = remember(routeId) { repo.lineById(routeId) }
     if (info == null) {
@@ -203,6 +206,12 @@ fun LineScreen(routeId: String, dark: Boolean, onBack: () -> Unit, onStopClick: 
                     }
                 }
             }
+            val lineAlerts by LeviatanApp.instance.alerts.state.collectAsStateWithLifecycle()
+            val nAlerts = remember(lineAlerts, info) { lineAlerts.transport.count { it.affectsLine(info.line.shortName) } }
+            AlertsBanner(
+                nAlerts, alertsText(nAlerts, " afectan a esta línea"),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            ) { onOpenAlerts(info.line.shortName) }
             PrimaryTabRow(selectedTabIndex = tab) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Paradas") })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Mapa") })

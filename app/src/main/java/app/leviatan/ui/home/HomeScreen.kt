@@ -1,5 +1,8 @@
 package app.leviatan.ui.home
 
+import app.leviatan.ui.alerts.AlertsBanner
+import app.leviatan.ui.alerts.AlertsScreen
+import app.leviatan.ui.alerts.alertsText
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -59,11 +62,12 @@ import java.time.LocalTime
 
 /** Pestaña Ir a: lo que más usas, de un vistazo. */
 @Composable
-fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPlace: (String) -> Unit, onSearch: () -> Unit) {
+fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPlace: (String) -> Unit, onSearch: () -> Unit, onOpenAlerts: () -> Unit = {}) {
     val app = LeviatanApp.instance
     val all by app.repo.stops.collectAsStateWithLifecycle()
     val favorites by app.prefs.favorites.collectAsStateWithLifecycle()
     val trips by app.prefs.trips.collectAsStateWithLifecycle()
+    val alerts by app.alerts.state.collectAsStateWithLifecycle()
     val favStops = remember(favorites, all) { favorites.mapNotNull { app.repo.stop(it) } }
     val nearby = rememberNearby(3)
     val closest = nearby.stops?.firstOrNull()
@@ -94,6 +98,15 @@ fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPla
         }
 
         item { TripSearchCard(onSearch = onSearch, onOpenPlace = onOpenPlace, onNearby = onOpenStops) }
+        if (alerts.transport.isNotEmpty() || alerts.traffic.isNotEmpty()) item {
+            val n = alerts.transport.size
+            AlertsBanner(
+                n + alerts.traffic.size,
+                if (n > 0) alertsText(n) + (if (alerts.traffic.isNotEmpty()) " · ${alerts.traffic.size} calles cortadas" else "")
+                else "${alerts.traffic.size} calles cortadas hoy",
+                onClick = onOpenAlerts,
+            )
+        }
 
         if (trips.isNotEmpty()) {
             item { SectionHeader("Mis trayectos") }

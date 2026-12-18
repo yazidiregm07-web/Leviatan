@@ -44,6 +44,26 @@ class Polyline(val points: List<DoubleArray>) {
         return best
     }
 
+    /** Distancia en metros desde (lat, lon) al punto más cercano del recorrido. */
+    fun distanceTo(lat: Double, lon: Double): Double {
+        if (points.isEmpty()) return Double.MAX_VALUE
+        if (points.size == 1) return TransitRepository.distanceMeters(lat, lon, points[0][0], points[0][1])
+        val kx = 111_320.0 * kotlin.math.cos(Math.toRadians(lat))
+        val ky = 110_574.0
+        var best = Double.MAX_VALUE
+        for (i in 1 until points.size) {
+            val ax = (points[i - 1][1] - lon) * kx; val ay = (points[i - 1][0] - lat) * ky
+            val bx = (points[i][1] - lon) * kx; val by = (points[i][0] - lat) * ky
+            val dx = bx - ax; val dy = by - ay
+            val len2 = dx * dx + dy * dy
+            val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, 1.0)
+            val px = ax + t * dx; val py = ay + t * dy
+            val d = px * px + py * py
+            if (d < best) best = d
+        }
+        return kotlin.math.sqrt(best)
+    }
+
     /** Punto (lat, lon) a [dist] metros del inicio. */
     fun pointAt(dist: Double): DoubleArray {
         if (points.isEmpty()) return doubleArrayOf(0.0, 0.0)

@@ -1,5 +1,8 @@
 package app.leviatan.ui.stop
 
+import app.leviatan.ui.alerts.AlertsBanner
+import app.leviatan.ui.alerts.AlertsScreen
+import app.leviatan.ui.alerts.alertsText
 import androidx.compose.foundation.clickable
 
 import androidx.compose.foundation.background
@@ -90,7 +93,7 @@ private fun lineRank(short: String): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StopScreen(stopId: String, onBack: () -> Unit, onOpenMap: () -> Unit, onOpenArrival: (LiveArrival) -> Unit = {}) {
+fun StopScreen(stopId: String, onBack: () -> Unit, onOpenMap: () -> Unit, onOpenArrival: (LiveArrival) -> Unit = {}, onOpenAlerts: () -> Unit = {}) {
     val vm: StopViewModel = viewModel(key = stopId) { StopViewModel(stopId) }
     val state by vm.state.collectAsStateWithLifecycle()
     val favorites by LeviatanApp.instance.prefs.favorites.collectAsStateWithLifecycle()
@@ -169,6 +172,12 @@ fun StopScreen(stopId: String, onBack: () -> Unit, onOpenMap: () -> Unit, onOpen
 
             if (state.liveError != null) {
                 item { OfflineBanner(state.liveError!!) }
+            }
+            state.stop?.let { st ->
+                val stopAlerts = LeviatanApp.instance.alerts.forStop(st, LeviatanApp.instance.repo.linesAt(st.id))
+                if (stopAlerts.isNotEmpty()) item {
+                    AlertsBanner(stopAlerts.size, alertsText(stopAlerts.size, " en las líneas de esta parada"), onClick = onOpenAlerts)
+                }
             }
 
             val minimal = style == app.leviatan.data.StopStyle.MINIMALISTA

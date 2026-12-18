@@ -71,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.LeviatanApp
+import app.leviatan.ui.alerts.TrafficAlertCard
+import app.leviatan.ui.alerts.TransitAlertCard
 import app.leviatan.data.BusLeg
 import app.leviatan.data.Journey
 import app.leviatan.data.LiveArrival
@@ -344,6 +346,12 @@ private fun JourneyCard(j: Journey, live: Map<String, List<LiveArrival>?>?, onCl
                     if (liveMin != null) LiveTag(liveMin)
                 }
                 CatchWarning(c)
+                val alerted = j.buses.map { shortLine(it.routeId) }.distinct().filter { LeviatanApp.instance.alerts.forLine(it).isNotEmpty() }
+                if (alerted.isNotEmpty()) Text(
+                    "⚠ Aviso de Vitrasa en ${if (alerted.size == 1) "la línea " else "las líneas "}${alerted.joinToString(", ")}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
                 if (j.tightTransfer) Text("⚠ Trasbordo muy justo andando", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 Text(
                     buildString {
@@ -403,6 +411,13 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
             (w.path ?: app.walking.route(w.from.lat, w.from.lon, w.to.lat, w.to.lon))?.let { paths[w] = it }
         }
         if (paths.isNotEmpty()) { walkPaths = paths; shapes = draw() }
+    }
+    val alertsState by app.alerts.state.collectAsStateWithLifecycle()
+    val lineAlerts = remember(journey, alertsState) {
+        journey.buses.map { shortLine(it.routeId) }.distinct().flatMap { app.alerts.forLine(it) }.distinctBy { it.id }
+    }
+    val trafficOnRoute = remember(shapes, alertsState) {
+        shapes.filter { !it.dashed }.flatMap { app.alerts.trafficNear(it.points) }.distinctBy { it.id + it.lat }
     }
     val legStops = remember(journey) { journey.buses.flatMap { it.stopIds }.distinct().mapNotNull { app.repo.stop(it) } }
     val boardStops = remember(journey) { journey.buses.mapNotNull { b -> b.from.stopId?.let { app.repo.stop(it) } }.distinct() }
@@ -489,6 +504,19 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                             Icon(Icons.Outlined.BookmarkAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Guardar")
                         }
                     }
+                }
+                if (lineAlerts.isNotEmpty() || trafficOnRoute.isNotEmpty()) {
+                    item {
+                        Text(
+                            "Avisos en tu ruta",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                    lineAlerts.forEach { a -> item { Box(Modifier.padding(bottom = 8.dp)) { TransitAlertCard(a) } } }
+                    trafficOnRoute.forEach { a -> item { Box(Modifier.padding(bottom = 8.dp)) { TrafficAlertCard(a) } } }
                 }
                 item { StepEndpoint(clock(journey.depart), "Sal de ${origin.name}", MaterialTheme.colorScheme.tertiary) }
                 journey.legs.forEach { leg ->
