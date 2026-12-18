@@ -63,8 +63,6 @@ fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPla
     val app = LeviatanApp.instance
     val all by app.repo.stops.collectAsStateWithLifecycle()
     val favorites by app.prefs.favorites.collectAsStateWithLifecycle()
-    val home by app.prefs.home.collectAsStateWithLifecycle()
-    val work by app.prefs.work.collectAsStateWithLifecycle()
     val trips by app.prefs.trips.collectAsStateWithLifecycle()
     val favStops = remember(favorites, all) { favorites.mapNotNull { app.repo.stop(it) } }
     val nearby = rememberNearby(3)
@@ -95,7 +93,7 @@ fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPla
             }
         }
 
-        item { TripSearchCard(onSearch = onSearch, onOpenPlace = onOpenPlace) }
+        item { TripSearchCard(onSearch = onSearch, onOpenPlace = onOpenPlace, onNearby = onOpenStops) }
 
         if (trips.isNotEmpty()) {
             item { SectionHeader("Mis trayectos") }
@@ -104,17 +102,6 @@ fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPla
                     app.trip.update { it.copy(origin = t.origin, destination = t.destination) }
                     onSearch()
                 }, onRemove = { app.prefs.removeTrip(t) })
-            }
-        }
-
-        item {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Shortcut(Icons.Outlined.MyLocation, "Paradas cerca", onOpenStops)
-                Shortcut(Icons.Outlined.Home, if (home == null) "Guardar Casa" else "Paradas de Casa") { onOpenPlace("home") }
-                Shortcut(Icons.Outlined.Work, if (work == null) "Guardar Trabajo" else "Paradas del Trabajo") { onOpenPlace("work") }
             }
         }
 
@@ -183,18 +170,6 @@ private fun TripRow(t: SavedTrip, onClick: () -> Unit, onRemove: () -> Unit) {
             IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, "Quitar", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-}
-
-@Composable
-private fun Shortcut(icon: ImageVector, label: String, onClick: () -> Unit) {
-    AssistChip(
-        onClick = onClick,
-        label = { Text(label, style = MaterialTheme.typography.titleSmall) },
-        leadingIcon = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-        shape = RoundedCornerShape(50),
-        colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
-    )
 }
 
 @Composable

@@ -65,6 +65,7 @@ private const val LYR_ROUTES = "routes-line"
 private const val LYR_ROUTES_CASING = "routes-casing"
 private const val LYR_WALK = "routes-walk"
 private const val LYR_STOPS = "stops-icons"
+private const val LYR_STOP_DOTS = "stops-dots"
 private const val LYR_STOP_LABELS = "stops-labels"
 private const val LYR_BUSES = "buses-circle"
 private const val LYR_BUS_LABELS = "buses-label"
@@ -95,6 +96,8 @@ fun TransitMap(
     stopLabelsMinZoom: Float = 15.5f,
     /** Seguir tu ubicación con la cámara (guía del viaje). */
     followUser: Boolean = false,
+    /** Chocobos más pequeños y apartados de la línea, con la pata en la parada (mapa de la ruta y guía). */
+    compactStops: Boolean = false,
     onStopClick: (String) -> Unit = {},
     onMapReady: (MapLibreMap) -> Unit = {},
 ) {
@@ -152,7 +155,7 @@ fun TransitMap(
             loadStyle(m, url, STYLE_LIGHT) { s ->
                 if (themed) runCatching { themeStyle(s, dark, primary, secondary, tertiary, surface, onSurface) }
                 s.addImage(IMG_PARROT, parrotBitmap(context, primary, surface))
-                addLayers(s, secondary, surface, onSurface, stopLabelsMinZoom)
+                addLayers(s, secondary, surface, onSurface, stopLabelsMinZoom, compactStops, primary)
                 style = s
                 currentOnReady(m)
             }
@@ -161,7 +164,7 @@ fun TransitMap(
                 m.addOnMapClickListener { latLng ->
                     val pt = m.projection.toScreenLocation(latLng)
                     val box = RectF(pt.x - 28, pt.y - 28, pt.x + 28, pt.y + 28)
-                    val id = m.queryRenderedFeatures(box, LYR_STOPS).firstOrNull()?.getStringProperty("id")
+                    val id = m.queryRenderedFeatures(box, LYR_STOPS, LYR_STOP_DOTS).firstOrNull()?.getStringProperty("id")
                     if (id != null) { currentOnClick(id); true } else false
                 }
             }
@@ -334,7 +337,7 @@ private fun themeStyle(style: Style, dark: Boolean, primary: Int, secondary: Int
     }
 }
 
-private val OWN_LAYERS = setOf(LYR_WALK, LYR_ROUTES, LYR_ROUTES_CASING, LYR_STOPS, LYR_STOP_LABELS, LYR_BUSES, LYR_BUS_LABELS, LYR_PLACES)
+private val OWN_LAYERS = setOf(LYR_STOP_DOTS, LYR_WALK, LYR_ROUTES, LYR_ROUTES_CASING, LYR_STOPS, LYR_STOP_LABELS, LYR_BUSES, LYR_BUS_LABELS, LYR_PLACES)
 
 private fun hex(argb: Long): String = "#%06X".format(argb and 0xFFFFFF)
 
@@ -371,7 +374,7 @@ private fun loadStyle(map: MapLibreMap, url: String, fallback: String, onLoaded:
     }
 }
 
-private fun addLayers(style: Style, accent: Int, surface: Int, onSurface: Int, labelsMinZoom: Float) {
+private fun addLayers(style: Style, accent: Int, surface: Int, onSurface: Int, labelsMinZoom: Float, compact: Boolean = false, stopColor: Int = accent) {
     val empty = FeatureCollection.fromFeatures(emptyList())
     listOf(SRC_ROUTES, SRC_STOPS, SRC_BUSES, SRC_PLACES).forEach { if (style.getSource(it) == null) style.addSource(GeoJsonSource(it, empty)) }
 
@@ -400,6 +403,22 @@ private fun addLayers(style: Style, accent: Int, surface: Int, onSurface: Int, l
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ).apply { setFilter(notDashed) },
     )
+    if (compact) {
+        // Punto exacto de la parada, para que el chocobo pueda ir a un lado sin perder precisión.
+        style.addLayer(
+            CircleLayer(LYR_STOP_DOTS, SRC_STOPS).withProperties(
+                PropertyFactory.circleColor(surface),
+                PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11, 2.5f), Expression.stop(16, 4.5f))),
+                PropertyFactory.circleStrokeColor(stopColor),
+                PropertyFactory.circleStrokeWidth(2f),
+            ),
+        )
+    }
+    val sizes = if (compact) {
+        arrayOf(Expression.stop(11, 0.2f), Expression.stop(14, 0.34f), Expression.stop(17, 0.6f))
+    } else {
+        arrayOf(Expression.stop(11, 0.35f), Expression.stop(14, 0.6f), Expression.stop(17, 0.95f))
+    }
     style.addLayer(
         SymbolLayer(LYR_STOPS, SRC_STOPS).withProperties(
             PropertyFactory.iconImage(IMG_PARROT),
@@ -408,13 +427,18 @@ private fun addLayers(style: Style, accent: Int, surface: Int, onSurface: Int, l
             PropertyFactory.iconSize(
                 Expression.product(
                     Expression.switchCase(Expression.get("hl"), Expression.literal(1.6f), Expression.literal(1f)),
-                    Expression.interpolate(
-                        Expression.linear(), Expression.zoom(),
-                        Expression.stop(11, 0.35f), Expression.stop(14, 0.6f), Expression.stop(17, 0.95f),
-                    ),
+                    Expression.interpolate(Expression.linear(), Expression.zoom(), *sizes),
                 ),
             ),
-        ),
+        ).apply {
+            if (compact) {
+                // La pata (abajo a la izquierda del dibujo) toca la parada y el cuerpo queda arriba a la derecha.
+                setProperties(
+                    PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM_LEFT),
+                    PropertyFactory.iconOffset(arrayOf(-8f, 10f)),
+                )
+            }
+        },
     )
     style.addLayer(
         SymbolLayer(LYR_STOP_LABELS, SRC_STOPS).withProperties(

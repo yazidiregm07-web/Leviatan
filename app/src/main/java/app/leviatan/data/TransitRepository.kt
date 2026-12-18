@@ -118,6 +118,9 @@ class TransitRepository(
                         conn.inputStream.use { store.importZip(it) }
                         prefs.gtfsLastModified = conn.getHeaderField("Last-Modified")
                         loadMemory()
+                        // Horario nuevo: el planificador se rehace con los viajes nuevos.
+                        routerCache = null
+                        scope.launch(Dispatchers.Default) { runCatching { routerFor(today()) } }
                     }
                     else -> error("El servidor respondió ${conn.responseCode}")
                 }

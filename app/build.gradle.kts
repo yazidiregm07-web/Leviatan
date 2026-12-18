@@ -13,8 +13,8 @@ android {
         applicationId = "app.leviatan"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.7.1"
+        versionCode = 10
+        versionName = "0.8.0"
 
         ndk {
             // Solo móviles reales (ARM): el APK pesa la mitad.
@@ -38,7 +38,10 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            isMinifyEnabled = false
+            // R8 optimiza y reduce el código: la app va bastante más fluida que la versión debug.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
         }
     }

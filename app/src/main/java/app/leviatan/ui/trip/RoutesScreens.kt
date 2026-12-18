@@ -31,6 +31,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.filled.CloseFullscreen
+import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.MyLocation
@@ -251,6 +257,46 @@ private fun liveFor(leg: BusLeg, live: Map<String, List<LiveArrival>?>?): Int? {
     return list.filter { it.line.equals(line, ignoreCase = true) }.minOfOrNull { it.minutes }
 }
 
+/** Minutos andando hasta la parada del primer bus, si la ruta empieza ya (salir ahora). */
+private fun walkToFirstBus(j: Journey): Int? {
+    val now = LocalTime.now().toSecondOfDay()
+    if (j.depart > now + 180) return null
+    val secs = j.legs.takeWhile { it is WalkLeg }.sumOf { it.end - it.start }
+    return (secs + 59) / 60
+}
+
+/**
+ * Directo del primer bus comparado con lo que tardas en llegar andando a la parada.
+ * catchable: el primer bus de esa línea al que te da tiempo. missed: uno anterior que llega antes que tú.
+ */
+private data class LiveCatch(val catchable: Int?, val missed: Int?, val walk: Int)
+
+private fun liveCatch(j: Journey, live: Map<String, List<LiveArrival>?>?): LiveCatch? {
+    val first = j.buses.firstOrNull() ?: return null
+    val list = live?.get(first.from.stopId) ?: return null
+    val line = shortLine(first.routeId)
+    val mins = list.filter { it.line.equals(line, ignoreCase = true) }.map { it.minutes }.sorted()
+    if (mins.isEmpty()) return null
+    val walk = walkToFirstBus(j) ?: return LiveCatch(mins.first(), null, 0)
+    val ok = mins.firstOrNull { it >= walk }
+    val missed = mins.lastOrNull { it < walk }
+    return LiveCatch(ok, missed, walk)
+}
+
+@Composable
+private fun CatchWarning(c: LiveCatch?) {
+    if (c?.missed == null) return
+    Text(
+        buildString {
+            append("⚠ El que pasa en ${c.missed} min no te da tiempo (${c.walk} min andando).")
+            if (c.catchable != null) append(" Coges el siguiente, en ${c.catchable} min.")
+            else append(" Mira otra opción.")
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JourneyCard(j: Journey, live: Map<String, List<LiveArrival>?>?, onClick: () -> Unit) {
@@ -285,7 +331,8 @@ private fun JourneyCard(j: Journey, live: Map<String, List<LiveArrival>?>?, onCl
                 }
             }
             if (first != null) {
-                val liveMin = liveFor(first, live)
+                val c = liveCatch(j, live)
+                val liveMin = if (c != null) c.catchable else liveFor(first, live)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Sale de ${first.from.name} a las ${clock(first.start)}",
@@ -296,6 +343,7 @@ private fun JourneyCard(j: Journey, live: Map<String, List<LiveArrival>?>?, onCl
                     )
                     if (liveMin != null) LiveTag(liveMin)
                 }
+                CatchWarning(c)
                 if (j.tightTransfer) Text("⚠ Trasbordo muy justo andando", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 Text(
                     buildString {
@@ -361,6 +409,11 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
     val isToday = app.trip.resultsDate == TransitRepository.today()
     val live = if (isToday) rememberLive(boardStops, 30_000) else null
     var guiding by remember { mutableStateOf(false) }
+    val firstBus = journey.buses.firstOrNull()
+    val catch = liveCatch(journey, live)
+    // Tamaño del mapa: 0 pequeño, 1 mediano, 2 grande, 3 pantalla completa.
+    var mapSize by rememberSaveable { mutableIntStateOf(1) }
+    var mapRef by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
     val origin = journey.legs.first().from
     val dest = journey.legs.last().to
     val fit = remember(journey) { journey.legs.flatMap { listOf(doubleArrayOf(it.from.lat, it.from.lon), doubleArrayOf(it.to.lat, it.to.lon)) } }
@@ -376,7 +429,8 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Box(Modifier.fillMaxWidth().weight(if (guiding) 0.55f else 0.4f)) {
+            val mapWeight = when (mapSize) { 0 -> 0.25f; 1 -> if (guiding) 0.55f else 0.42f; 2 -> 0.72f; else -> 1f }
+            Box(Modifier.fillMaxWidth().weight(mapWeight)) {
                 TransitMap(
                     dark = dark,
                     stops = legStops,
@@ -390,12 +444,23 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                     stopLabelsMinZoom = 14f,
                     onStopClick = onStopClick,
                     followUser = guiding,
+                    compactStops = true,
+                    onMapReady = { mapRef = it },
                     modifier = Modifier.fillMaxSize(),
+                )
+                MapControls(
+                    canGrow = mapSize < 3,
+                    canShrink = mapSize > 0,
+                    onGrow = { mapSize = (mapSize + 1).coerceAtMost(3) },
+                    onShrink = { mapSize = (mapSize - 1).coerceAtLeast(0) },
+                    onZoomIn = { mapRef?.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.zoomIn()) },
+                    onZoomOut = { mapRef?.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.zoomOut()) },
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp),
                 )
             }
             if (guiding) GuidanceBanner(journey, walkPaths) { guiding = false }
-            LazyColumn(
-                Modifier.fillMaxWidth().weight(0.6f),
+            if (mapSize < 3) LazyColumn(
+                Modifier.fillMaxWidth().weight(1f - mapWeight),
                 contentPadding = PaddingValues(16.dp),
             ) {
                 item {
@@ -430,7 +495,8 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                     item {
                         when (leg) {
                             is WalkLeg -> WalkStepRow(leg, walkPaths[leg])
-                            is BusLeg -> BusStep(leg, liveFor(leg, live), onStopClick)
+                            is BusLeg -> if (leg === firstBus && catch != null) BusStep(leg, catch.catchable, onStopClick, catch)
+                            else BusStep(leg, liveFor(leg, live), onStopClick)
                         }
                     }
                 }
@@ -447,6 +513,33 @@ private fun StepEndpoint(time: String, text: String, color: Color) {
         Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { Dot(color, 16) }
         Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Botones sobre el mapa: agrandar/achicar el mapa y acercar/alejar. */
+@Composable
+private fun MapControls(
+    canGrow: Boolean,
+    canShrink: Boolean,
+    onGrow: () -> Unit,
+    onShrink: () -> Unit,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), shadowElevation = 3.dp) {
+            Column {
+                IconButton(onClick = onZoomIn) { Icon(Icons.Filled.Add, "Acercar") }
+                IconButton(onClick = onZoomOut) { Icon(Icons.Filled.Remove, "Alejar") }
+            }
+        }
+        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), shadowElevation = 3.dp) {
+            Column {
+                IconButton(onClick = onGrow, enabled = canGrow) { Icon(Icons.Filled.OpenInFull, "Agrandar mapa") }
+                IconButton(onClick = onShrink, enabled = canShrink) { Icon(Icons.Filled.CloseFullscreen, "Achicar mapa") }
+            }
+        }
     }
 }
 
@@ -507,7 +600,7 @@ private fun WalkStepRow(leg: WalkLeg, path: WalkPath?) {
 }
 
 @Composable
-private fun BusStep(leg: BusLeg, liveMin: Int?, onStopClick: (String) -> Unit) {
+private fun BusStep(leg: BusLeg, liveMin: Int?, onStopClick: (String) -> Unit, catch: LiveCatch? = null) {
     val app = LeviatanApp.instance
     val line = shortLine(leg.routeId)
     val color = lineColor(line)
@@ -533,6 +626,7 @@ private fun BusStep(leg: BusLeg, liveMin: Int?, onStopClick: (String) -> Unit) {
                 Text("dirección ${leg.headsign}", style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
             if (liveMin != null) LiveTag(liveMin)
+            CatchWarning(catch)
             Text(
                 "${leg.stopIds.size - 1} paradas · ${durationText(leg.end - leg.start)}" + if (expanded) "  ▲" else "  ▼",
                 style = MaterialTheme.typography.bodyMedium,

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.NearMe
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Work
@@ -86,7 +87,7 @@ fun timeLabel(r: TripRequest): String {
  * y el panel para elegir "Salir a las / Llegar antes de".
  */
 @Composable
-fun TripSearchCard(onSearch: () -> Unit, onOpenPlace: (String) -> Unit) {
+fun TripSearchCard(onSearch: () -> Unit, onOpenPlace: (String) -> Unit, onNearby: (() -> Unit)? = null) {
     val app = LeviatanApp.instance
     val req by app.trip.request.collectAsStateWithLifecycle()
     val home by app.prefs.home.collectAsStateWithLifecycle()
@@ -128,6 +129,7 @@ fun TripSearchCard(onSearch: () -> Unit, onOpenPlace: (String) -> Unit) {
             Chip(Icons.Outlined.Schedule, timeLabel(req), selected = showTime || req.mode != TimeMode.NOW) { showTime = !showTime }
             Chip(Icons.Outlined.Home, "Casa") { home?.let(::go) ?: onOpenPlace("home") }
             Chip(Icons.Outlined.Work, "Trabajo") { work?.let(::go) ?: onOpenPlace("work") }
+            if (onNearby != null) Chip(Icons.Outlined.NearMe, "Paradas cerca") { onNearby() }
         }
         AnimatedVisibility(showTime) {
             TimePanel(req, onChange = { r -> app.trip.update { r } }, onDone = { showTime = false })

@@ -76,29 +76,35 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ (v0.6.0) Si Vitrasa publica el horario sin el día de hoy, se usa el de un día equivalente (con aviso)
 - ✅ (v0.6.0) En la parada, tocar un bus abre por dónde viene (mapa), cuándo llega y su recorrido desde tu parada
 
-### Pendientes (apuntado 17/12)
-- Detalle de ruta / navegación: el mapa sale pequeño; poder agrandarlo o achicarlo (p. ej. arrastrando el borde o a pantalla completa)
-- Inicio: dos filas de chips con Casa/Trabajo repetidos ("Casa" y "Guardar Casa"/"Guardar Trabajo"): dejar una sola fila
-- Optimizar la app en general para que vaya más fluida
-- Detalle de ruta: los chocobos se quedan; hacerlos más pequeños cuando el mapa está alejado y apartarlos un poco a un lado de la línea, con la pata señalando la parada, para que no tapen el recorrido. SOLO en el mapa de la ruta y durante la navegación; en el resto de mapas se quedan como están
-- Visto en las capturas: una ruta avisa del bus "en 6 min" en directo cuando andar hasta la parada son 10 min; avisar o descartar si ya no da tiempo
-- Avisos de Vitrasa (pedido 17/12): desvíos y calles cortadas o bloqueadas, con aviso en Ir a, en cada línea y parada afectada y en las rutas (fuente por confirmar)
-- Capturas en la carpeta del proyecto: pendientes/
+### v0.8.0 · Arreglos para la prueba en la calle (18/12) ✅
+- ✅ Inicio: una sola fila de atajos (Desde, Salir, Casa, Trabajo, Paradas cerca), sin duplicados
+- ✅ Mapa de la ruta y de la guía: botones para agrandarlo o achicarlo (4 tamaños, hasta pantalla completa) y para acercar o alejar
+- ✅ Chocobos más pequeños y a un lado de la línea, con la pata en la parada (punto exacto marcado), solo en el mapa de la ruta y la guía
+- ✅ Aviso cuando el bus en directo llega antes de que te dé tiempo a ir andando, y se muestra el siguiente que sí coges
+- ✅ App más fluida: versión optimizada (R8) en vez de la de depuración; el planificador se rehace cuando llega un horario nuevo
 
-### Fase 4 · Viaje en curso, avisos y widgets
-- Botón **Voy a hacerla** que activa **Tu viaje**: "Bájate en X", hora de llegada, paradas que faltan y barra origen → destino
-- **Navegación como Google Maps:** el mapa sigue tu posición con la ruta dibujada, indicaciones paso a paso a pie ("gira a la derecha en Rúa X", "tu parada está a 50 m"), y dentro del bus las paradas que faltan; se recalcula si te desvías
-- Servicio en primer plano para que Android no corte **Tu viaje**, con permisos pedidos solo cuando hacen falta (notificaciones y exclusión de ahorro de batería)
-- Viaje en la pantalla de bloqueo y aviso "bájate en la próxima"
-- Avisos "sal ya", "tu bus está a 5 min" y transbordo justo con plan B
-- Widgets **Parada**, **Tu viaje**, **Paradas cercanas** y **Trayecto habitual**, con botón de refrescar en el propio widget y actualización automática espaciada para no gastar batería
-- **Accesos directos:** mantener pulsado el icono para abrir Casa, Trabajo o la parada más cercana
+### Fase 4 · Viaje en curso, avisos y widgets (en marcha)
+- **Tu viaje** (botón Empezar / Voy a hacerla): servicio en primer plano para que Android no lo corte, notificación fija con el paso actual ("Camina hasta…", "Espera el 10 · en 4 min", "Quedan 3 paradas", "Bájate en la próxima"), hora de llegada y barra de progreso
+- Viaje en la pantalla de bloqueo (notificación pública) y aviso con vibración "Bájate en la próxima" y "Sal ya"
+- Avisos "tu bus está a X min" con el margen elegido en Ajustes (2/5/10 min) y aviso si el transbordo ya no da tiempo, con la siguiente opción
+- Navegación tipo Google Maps: mapa siguiendo tu posición con la ruta, indicaciones a pie por calles; si te desvías mucho, recalcula el tramo a pie
+- Permisos pedidos solo al empezar un viaje (notificaciones, ubicación) y aviso de ahorro de batería
+- **Widgets:** 3 de parada (pequeño: próximo bus de una parada; mediano: próximos buses de una parada; grande: varias líneas con minutos), **Tu viaje** (paso actual y llegada) y **Trayecto** (siguiente bus de un trayecto guardado). Botón de refrescar en el widget y actualización espaciada para no gastar batería
 - Pestaña **Widgets** con vista previa y "Añadir a la pantalla de inicio"
+- **Accesos directos:** mantener pulsado el icono para ir a Casa, al Trabajo o a la parada más cercana
+- **Avisos de Vitrasa:** desvíos y calles cortadas o bloqueadas, con banner en Ir a y aviso en las líneas, paradas y rutas afectadas (si Vitrasa o el Concello lo publican en un formato que la app pueda leer)
+
+### Repaso de fases 1, 2 y 3 (junto con la fase 4)
+- Parada: avisar cuando el directo no responde y se muestra el horario teórico ("Programado")
+- Rutas: recordar la última búsqueda y el orden elegido; botón para invertir origen y destino
+- Mapa: botón "mi ubicación" en todos los mapas y la parada pulsada resaltada
+- Líneas: abrir la línea desde un bus del mapa
+- Rendimiento: menos trabajo al abrir la app y al cambiar de pestaña
 
 ### Fase 5 · Extras
 - **Escanear QR** de la parada
-- **Avisos de transporte** (desvíos y obras) con banner en Ir a; falta confirmar la fuente
 - **Interurbanos** de la Xunta (Cangas, Moaña, Redondela, Baiona…), solo horarios
+- **Saldo de la tarjeta de Vitrasa** (como en +qbus Galicia), si hay forma de consultarlo
 - Rutas que tienen en cuenta la lluvia, compartir llegada por WhatsApp y Street View de la parada
 - **Idioma:** Galego, Castellano o Como el móvil
 
