@@ -11,13 +11,38 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class StopStyle(val label: String) { COMPLETO("Completo"), MINIMALISTA("Minimalista") }
 
 /** Paletas de color. Blanco y Negro no tienen variante: son fijos. */
-enum class Palette(val label: String) {
-    VAPORWAVE("Vaporwave"),
-    PINHEIRO("Pinheiro"),
-    AZULES("Azules"),
-    ROJOS("Rojos"),
-    BLANCO("Blanco"),
-    NEGRO("Negro"),
+/** Decoración dibujada de los temas temáticos. */
+enum class Motif { NONE, KEYS, HERO, SPEED }
+
+/**
+ * Temas. [family] agrupa los temas en Ajustes; [notif] es el color de la notificación
+ * y [accent] el de los números de los widgets.
+ */
+enum class Palette(val label: String, val family: String, val motif: Motif, val notif: Long, val accent: Long) {
+    VAPORWAVE("Vaporwave", "Colores", Motif.NONE, 0xFF7209B7, 0xFFFFB3D1),
+    PINHEIRO("Pinheiro", "Colores", Motif.NONE, 0xFF15574A, 0xFFB7E7CE),
+    AZULES("Azules", "Colores", Motif.NONE, 0xFF1B2CC1, 0xFFABD2FA),
+    ROJOS("Rojos", "Colores", Motif.NONE, 0xFF892325, 0xFFFFCAD0),
+    BLANCO("Blanco", "Colores", Motif.NONE, 0xFF424242, 0xFFFFFFFF),
+    NEGRO("Negro", "Colores", Motif.NONE, 0xFF1C1C1C, 0xFFFFFFFF),
+
+    // Llaves y corazones: corona, crepúsculo y viento.
+    CORONA("Corona", "Llaves y corazones", Motif.KEYS, 0xFFB3122E, 0xFFFFD23F),
+    CREPUSCULO("Crepúsculo", "Llaves y corazones", Motif.KEYS, 0xFF26262B, 0xFFECECEC),
+    VIENTO("Viento", "Llaves y corazones", Motif.KEYS, 0xFF1F5E3E, 0xFF7FE0A8),
+
+    // Héroe del tiempo: héroe, esmeralda del bosque, zafiro del agua y rubí del volcán.
+    HEROE("Héroe", "Héroe del tiempo", Motif.HERO, 0xFF2F6B1F, 0xFFE8C547),
+    ESMERALDA("Esmeralda", "Héroe del tiempo", Motif.HERO, 0xFF0E6B40, 0xFF3DDC84),
+    ZAFIRO("Zafiro", "Héroe del tiempo", Motif.HERO, 0xFF1E5AA8, 0xFF6FD3F2),
+    RUBI("Rubí", "Héroe del tiempo", Motif.HERO, 0xFF9E1B22, 0xFFFF6B4A),
+
+    // Velocidad: azul supersónico, sombra, zorro, guardián y metal.
+    SUPERSONICO("Supersónico", "Velocidad", Motif.SPEED, 0xFF1A4FD6, 0xFFFFD000),
+    SOMBRA("Sombra", "Velocidad", Motif.SPEED, 0xFF6B0A0A, 0xFFFF3030),
+    ZORRO("Zorro", "Velocidad", Motif.SPEED, 0xFF8A4F05, 0xFFFFB13B),
+    GUARDIAN("Guardián", "Velocidad", Motif.SPEED, 0xFF8E0F1C, 0xFF3EE08A),
+    METAL("Metal", "Velocidad", Motif.SPEED, 0xFF24395E, 0xFFFF3344),
 }
 
 /** Un trayecto guardado (Mis trayectos). */

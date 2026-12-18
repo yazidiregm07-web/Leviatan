@@ -32,7 +32,8 @@ object GuidanceEngine {
      * a qué hora salir. [busInSec] son los segundos hasta que pasa el bus (directo o programado).
      */
     fun leaveAt(g: Guidance, nowSec: Int, busInSec: Int, line: String, stopName: String, marginSec: Int = 60): Guidance {
-        if (g.kind != GuidanceKind.WALK && g.kind != GuidanceKind.WAIT) return g
+        // Solo antes de echar a andar: si ya estás en la parada, toca esperar, no «salir».
+        if (g.kind != GuidanceKind.WALK) return g
         val walkSec = ((g.metersLeft ?: 0) / 1.25).toInt()
         val slack = busInSec - walkSec - marginSec
         if (slack < 90) return g

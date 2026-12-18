@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,6 +63,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.BuildConfig
 import app.leviatan.LeviatanApp
 import app.leviatan.data.Palette
+import app.leviatan.data.Motif
+import app.leviatan.ui.theme.LocalPalette
+import app.leviatan.ui.theme.MotifIcon
 import app.leviatan.data.StopStyle
 import app.leviatan.data.ThemeMode
 import app.leviatan.ui.components.Group
@@ -118,12 +122,23 @@ fun SettingsScreen(onBack: () -> Unit) {
         ) {
             SectionHeader("Tema")
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Palette.entries.chunked(2).forEach { row ->
+                Palette.entries.groupBy { it.family }.forEach { (family, list) ->
+                if (family != "Colores") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(family, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides list.first()) {
+                            MotifIcon(18.dp)
+                        }
+                    }
+                }
+                list.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { p ->
                             PaletteCard(p, selected = p == palette, modifier = Modifier.weight(1f)) { app.prefs.setPalette(p) }
                         }
                     }
+                }
                 }
             }
 
@@ -136,6 +151,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 onSelect = app.prefs::setTheme,
             )
             if (fixed) Hint("${palette.label} siempre es ${if (palette == Palette.BLANCO) "claro" else "oscuro"}.")
+            else if (palette.motif != Motif.NONE) Hint("Los temas temáticos traen adornos dibujados en el fondo y en las tarjetas, en claro y en oscuro.")
 
             SectionHeader("Mapa")
             val mapThemed by app.prefs.mapThemed.collectAsStateWithLifecycle()

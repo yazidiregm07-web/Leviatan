@@ -71,7 +71,8 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
+import app.leviatan.ui.theme.screen
+import app.leviatan.ui.theme.MotifIcon
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.leviatan.ui.home.HomeScreen
@@ -188,6 +189,8 @@ private fun LeviatanRoot(dark: Boolean) {
                                 fontWeight = FontWeight.Black,
                                 style = MaterialTheme.typography.headlineSmall,
                             )
+                            Spacer(Modifier.width(8.dp))
+                            MotifIcon(20.dp, index = currentTab.ordinal)
                         }
                     },
                     actions = {
@@ -233,27 +236,27 @@ private fun LeviatanRoot(dark: Boolean) {
                     slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 6 } + fadeOut(tween(180))
                 },
             ) {
-                composable(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }, onOpenPlace = { nav.navigate("place/$it") }, onSearch = { nav.navigate("routes") }, onOpenAlerts = { nav.navigate("alerts?line=") }, onOpenTrip = { nav.navigate("route/-1") }) }
-                composable(Tab.MAP.route) { MapScreen(dark = dark, onStopClick = openStop, onLineClick = openLine) }
-                composable(Tab.STOPS.route) { StopsScreen(openStop) }
-                composable(Tab.LINES.route) { LinesScreen(openLine) }
-                composable(Tab.WIDGETS.route) { WidgetsScreen() }
-                composable("routes") { RoutesScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate("route/$it") }) }
-                composable("route/{i}") { entry ->
+                screen(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }, onOpenPlace = { nav.navigate("place/$it") }, onSearch = { nav.navigate("routes") }, onOpenAlerts = { nav.navigate("alerts?line=") }, onOpenTrip = { nav.navigate("route/-1") }) }
+                screen(Tab.MAP.route) { MapScreen(dark = dark, onStopClick = openStop, onLineClick = openLine) }
+                screen(Tab.STOPS.route) { StopsScreen(openStop) }
+                screen(Tab.LINES.route) { LinesScreen(openLine) }
+                screen(Tab.WIDGETS.route) { WidgetsScreen() }
+                screen("routes") { RoutesScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate("route/$it") }) }
+                screen("route/{i}") { entry ->
                     RouteDetailScreen(entry.arguments?.getString("i")?.toIntOrNull() ?: 0, dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop)
                 }
-                composable("arrival/{id}/{line}/{head}") { entry ->
+                screen("arrival/{id}/{line}/{head}") { entry ->
                     val args = entry.arguments
                     ArrivalScreen(
                         args?.getString("id").orEmpty(), args?.getString("line").orEmpty(), args?.getString("head").orEmpty(),
                         dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop,
                     )
                 }
-                composable("alerts?line={line}") { entry ->
+                screen("alerts?line={line}") { entry ->
                     AlertsScreen(entry.arguments?.getString("line"), dark = dark, onBack = { nav.popBackStack() }, onLineClick = openLine)
                 }
-                composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
-                composable("stop/{id}") { entry ->
+                screen("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
+                screen("stop/{id}") { entry ->
                     val id = entry.arguments?.getString("id").orEmpty()
                     StopScreen(
                         id, onBack = { nav.popBackStack() }, onOpenMap = { nav.navigate("stopmap/$id") },
@@ -261,13 +264,13 @@ private fun LeviatanRoot(dark: Boolean) {
                         onOpenAlerts = { nav.navigate("alerts?line=") },
                     )
                 }
-                composable("place/{which}") { entry ->
+                screen("place/{which}") { entry ->
                     PlaceScreen(entry.arguments?.getString("which").orEmpty(), dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop)
                 }
-                composable("stopmap/{id}") { entry ->
+                screen("stopmap/{id}") { entry ->
                     StopMapScreen(entry.arguments?.getString("id").orEmpty(), dark = dark, onBack = { nav.popBackStack() })
                 }
-                composable("line/{id}") { entry ->
+                screen("line/{id}") { entry ->
                     LineScreen(
                         entry.arguments?.getString("id").orEmpty(), dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop,
                         onOpenAlerts = { l -> nav.navigate("alerts?line=${android.net.Uri.encode(l)}") },

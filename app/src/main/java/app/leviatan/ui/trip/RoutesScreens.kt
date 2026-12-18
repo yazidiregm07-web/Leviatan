@@ -1,5 +1,6 @@
 package app.leviatan.ui.trip
 
+import app.leviatan.ui.theme.motifCorner
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -331,7 +332,7 @@ private fun JourneyCard(j: Journey, live: Map<String, List<LiveArrival>?>?, onCl
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
-        modifier = Modifier.fillMaxWidth().appear(),
+        modifier = Modifier.fillMaxWidth().appear().motifCorner(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

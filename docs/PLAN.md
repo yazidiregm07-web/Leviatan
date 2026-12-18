@@ -118,9 +118,15 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ Widget Tu viaje con el mismo diseño que la notificación (línea, minutos, paradas en puntos, llegada)
 - ✅ "¡Sal ya!" suena y vibra (canal propio)
 
-### Pendiente (esperando material de Yaraiko)
-- Nueva animación de arranque según la referencia que mandará
-- Temas nuevos con las paletas que mandará
+### v1.1.0 · Temas temáticos y directo al segundo ✅
+- ✅ Temas temáticos (homenaje con arte propio, sin personajes ni logos oficiales), cada uno en claro y oscuro:
+  - **Llaves y corazones:** Corona, Crepúsculo, Viento. Adornos: llaves, estrellas, corazones, coronas, ojos amarillos en la sombra
+  - **Héroe del tiempo:** Héroe, Esmeralda, Zafiro, Rubí. Adornos: tres triángulos dorados, gemas verde/azul/roja, hojas, gotas, llamas
+  - **Velocidad:** Supersónico, Sombra, Zorro, Guardián, Metal. Adornos: anillos dorados, líneas de velocidad, siete gemas, ojo rojo de robot
+- ✅ Adornos en el fondo de las pantallas, en la esquina de las tarjetas y junto al título; widgets y notificación con los colores de cada tema
+- ✅ Animación de arranque nueva: el yin-yang gira sin parar con dos estelas (yin y yang) y los adornos del tema en órbita
+- ✅ Directo cada 10 s (el Concello recalcula cada 30–60 s) con cuenta atrás segundo a segundo
+- ✅ Arreglo: «Aún no hace falta salir» con el bus a 1 min (la guía se recalcula cada 10 s y tras cada directo)
 
 ### Fase 5 · Extras
 - ✅ (v1.0.0) **Escanear QR** de la parada (pestaña Paradas)

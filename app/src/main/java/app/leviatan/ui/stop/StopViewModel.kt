@@ -75,7 +75,12 @@ class StopViewModel(private val stopId: String) : ViewModel() {
             val live = runCatching { repo.liveArrivals(stop) }
             _state.update { s ->
                 live.fold(
-                    onSuccess = { s.copy(live = it, liveAt = System.currentTimeMillis(), liveError = null) },
+                    onSuccess = { list ->
+                        // Si el Concello aún no ha recalculado (mismos minutos), la cuenta atrás sigue
+                        // sin saltos; cuando cambian los minutos, se vuelve a sincronizar.
+                        val same = s.liveAt != null && System.currentTimeMillis() - s.liveAt < 60_000 && s.live?.map { it.line to it.minutes } == list.map { it.line to it.minutes }
+                        s.copy(live = list, liveAt = if (same) s.liveAt else System.currentTimeMillis(), liveError = null)
+                    },
                     onFailure = { s.copy(liveError = "Sin conexión con el directo") },
                 ).copy(scheduled = sched.await(), loading = false)
             }

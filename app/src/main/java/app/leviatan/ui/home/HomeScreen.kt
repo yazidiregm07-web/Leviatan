@@ -1,5 +1,6 @@
 package app.leviatan.ui.home
 
+import app.leviatan.ui.theme.motifCorner
 import app.leviatan.ui.alerts.AlertsBanner
 import app.leviatan.ui.alerts.AlertsScreen
 import app.leviatan.ui.alerts.alertsText
@@ -188,7 +189,7 @@ private fun TripRow(t: SavedTrip, onClick: () -> Unit, onRemove: () -> Unit) {
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-        modifier = Modifier.fillMaxWidth().appear(),
+        modifier = Modifier.fillMaxWidth().appear().motifCorner(),
     ) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Route, null, tint = MaterialTheme.colorScheme.primary)

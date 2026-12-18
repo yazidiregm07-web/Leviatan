@@ -21,7 +21,60 @@ fun Palette.swatches(): List<Color> = when (this) {
     Palette.ROJOS -> listOf(0xFFFFF9F2, 0xFFFFCAD0, 0xFFF10222, 0xFF892325, 0xFF250202)
     Palette.BLANCO -> listOf(0xFFFFFFFF, 0xFFEEEEEE, 0xFF9E9E9E, 0xFF111111)
     Palette.NEGRO -> listOf(0xFF000000, 0xFF1C1C1C, 0xFF8A8A8A, 0xFFFFFFFF)
+    else -> themed.getValue(this).let { listOf(it.dPc, it.lPrimary, it.dPrimary, it.dSecondary) }
 }.map { Color(it) }
+
+/** Colores de un tema temático (oscuro y claro). */
+private class Spec(
+    val dBg: Long, val dSurf: Long, val dSv: Long, val dPrimary: Long, val dPc: Long, val dSecondary: Long,
+    val lBg: Long, val lPrimary: Long, val lPc: Long, val lSecondary: Long,
+)
+
+private val themed = mapOf(
+    Palette.CORONA to Spec(0xFF0D0A14, 0xFF1A1424, 0xFF2A2236, 0xFFFFD23F, 0xFFB3122E, 0xFF4F7CFF, 0xFFFFF8EC, 0xFFC8102E, 0xFFFFE08A, 0xFF1E4DB7),
+    Palette.CREPUSCULO to Spec(0xFF0B0B0D, 0xFF17171A, 0xFF26262B, 0xFFECECEC, 0xFF3A3A40, 0xFFE53935, 0xFFF7F7F7, 0xFF1A1A1A, 0xFFDADADA, 0xFFB71C1C),
+    Palette.VIENTO to Spec(0xFF08140F, 0xFF10221A, 0xFF1B3328, 0xFF7FE0A8, 0xFF1F5E3E, 0xFFE8F5EC, 0xFFF3FBF6, 0xFF2E8B57, 0xFFC9EED7, 0xFF1D4D36),
+    Palette.HEROE to Spec(0xFF0C150A, 0xFF16220F, 0xFF243517, 0xFFE8C547, 0xFF2F6B1F, 0xFF9CCB5A, 0xFFF7F5EA, 0xFF2E6B1F, 0xFFD7EBB4, 0xFF8A5A2B),
+    Palette.ESMERALDA to Spec(0xFF04140D, 0xFF0A2418, 0xFF113524, 0xFF3DDC84, 0xFF0E6B40, 0xFFB8F2D0, 0xFFF0FBF4, 0xFF0E7A45, 0xFFB8F2D0, 0xFF6B4A2B),
+    Palette.ZAFIRO to Spec(0xFF041024, 0xFF0A1C3A, 0xFF132B52, 0xFF6FD3F2, 0xFF1E5AA8, 0xFFCDEFFB, 0xFFF0F8FD, 0xFF1E5AA8, 0xFFC4E9F7, 0xFF0C7FA6),
+    Palette.RUBI to Spec(0xFF1A0705, 0xFF2A0F0B, 0xFF3D1A13, 0xFFFF6B4A, 0xFF9E1B22, 0xFFFFB36B, 0xFFFFF6F0, 0xFFB3141E, 0xFFFFD3C2, 0xFF6B3A22),
+    Palette.SUPERSONICO to Spec(0xFF050C24, 0xFF0B1740, 0xFF132459, 0xFFFFD000, 0xFF1A4FD6, 0xFFFF3B3B, 0xFFF2F6FF, 0xFF1A4FD6, 0xFFC9D8FF, 0xFFE41E26),
+    Palette.SOMBRA to Spec(0xFF0A0606, 0xFF160D0D, 0xFF261414, 0xFFFF3030, 0xFF6B0A0A, 0xFFFFD000, 0xFFFAF5F5, 0xFFC8141A, 0xFFF7CFCF, 0xFF1A1A1A),
+    Palette.ZORRO to Spec(0xFF140C02, 0xFF241606, 0xFF38230B, 0xFFFFB13B, 0xFF8A4F05, 0xFF5CB8FF, 0xFFFFF8EE, 0xFFE58A00, 0xFFFFE0B0, 0xFF1F6FC4),
+    Palette.GUARDIAN to Spec(0xFF150405, 0xFF260A0C, 0xFF3A1215, 0xFFFF4D5E, 0xFF8E0F1C, 0xFF3EE08A, 0xFFFFF5F5, 0xFFC8102E, 0xFFFFD0D5, 0xFF1F9D57),
+    Palette.METAL to Spec(0xFF070B14, 0xFF101828, 0xFF1B2638, 0xFFFF3344, 0xFF24395E, 0xFFB9C4D2, 0xFFF2F4F7, 0xFF1B2A49, 0xFFD3DAE4, 0xFFD7141A),
+)
+
+private fun Spec.scheme(dark: Boolean): ColorScheme {
+    return if (dark) {
+        val on = readableOn(c(dPrimary))
+        darkColorScheme(
+            primary = c(dPrimary), onPrimary = on,
+            primaryContainer = c(dPc), onPrimaryContainer = readableOn(c(dPc)).let { if (it == Color.White) c(0xFFF5F0FF) else it },
+            secondary = c(dSecondary), onSecondary = readableOn(c(dSecondary)),
+            secondaryContainer = c(dSv), onSecondaryContainer = c(dSecondary),
+            tertiary = c(dSecondary),
+            background = c(dBg), onBackground = c(0xFFF2F2F5),
+            surface = c(dSurf), onSurface = c(0xFFF2F2F5),
+            surfaceVariant = c(dSv), onSurfaceVariant = c(0xFFC4C4CC),
+            surfaceContainer = c(dSurf), outline = c(dPc).copy(alpha = 1f).let { lerpColor(it, Color.White, 0.35f) },
+        )
+    } else {
+        lightColorScheme(
+            primary = c(lPrimary), onPrimary = readableOn(c(lPrimary)),
+            primaryContainer = c(lPc), onPrimaryContainer = readableOn(c(lPc)),
+            secondary = c(lSecondary), onSecondary = readableOn(c(lSecondary)),
+            secondaryContainer = lerpColor(c(lPc), Color.White, 0.4f), onSecondaryContainer = c(0xFF1A1A1A),
+            tertiary = c(lSecondary),
+            background = c(lBg), onBackground = c(0xFF16161A),
+            surface = Color.White, onSurface = c(0xFF16161A),
+            surfaceVariant = lerpColor(c(lPc), Color.White, 0.55f), onSurfaceVariant = c(0xFF4A4A52),
+            surfaceContainer = lerpColor(c(lPc), Color.White, 0.75f), outline = lerpColor(c(lPrimary), Color.White, 0.45f),
+        )
+    }
+}
+
+private fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)
 
 private fun c(v: Long) = Color(v)
 
@@ -127,6 +180,8 @@ private fun scheme(palette: Palette, dark: Boolean): ColorScheme = when (palette
         surfaceVariant = c(0xFF1C1C1C), onSurfaceVariant = c(0xFFAAAAAA),
         surfaceContainer = c(0xFF121212), outline = c(0xFF5A5A5A),
     )
+
+    else -> themed.getValue(palette).scheme(dark)
 }
 
 /** Blanco y Negro son fijos; las demás paletas siguen el modo elegido. */
@@ -143,8 +198,13 @@ fun isDark(palette: Palette, mode: ThemeMode): Boolean = when (palette) {
 
 @Composable
 fun LeviatanTheme(palette: Palette, dark: Boolean, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme(palette, dark), content = content)
+    androidx.compose.runtime.CompositionLocalProvider(LocalPalette provides palette) {
+        MaterialTheme(colorScheme = scheme(palette, dark), content = content)
+    }
 }
+
+/** Tema activo, para la decoración dibujada. */
+val LocalPalette = androidx.compose.runtime.staticCompositionLocalOf { Palette.VAPORWAVE }
 
 /** Blanco o negro, lo que mejor se lea sobre [background]. */
 fun readableOn(background: Color): Color =

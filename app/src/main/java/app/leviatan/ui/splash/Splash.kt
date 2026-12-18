@@ -55,30 +55,36 @@ object SplashState {
 }
 
 /**
- * Animación de arranque: el yin-yang de dragones entra girando, con ondas de luz,
- * chispas en órbita y el nombre apareciendo letra a letra. Solo transforma capas
- * (rotación, escala, opacidad), así que va fluida también en móviles modestos.
+ * Animación de arranque: el yin-yang de dragones aparece y gira sin parar mientras
+ * dos estelas de luz (una clara y una oscura, como el yin y el yang) lo rodean en
+ * sentidos contrarios. Luego sale el nombre letra a letra. Los colores y los adornos
+ * siguen el tema elegido. Solo transforma capas, así que va fluida en móviles modestos.
  * Tocar la pantalla la salta.
  */
 @Composable
 fun LeviatanSplash(onFinished: () -> Unit) {
+    val palette = app.leviatan.ui.theme.LocalPalette.current
+    val deep = if (palette.motif == app.leviatan.data.Motif.NONE) Purple else Color(palette.notif)
+    val bright = if (palette.motif == app.leviatan.data.Motif.NONE) Pink else Color(palette.accent)
+    val soft = if (palette.motif == app.leviatan.data.Motif.NONE) Blush else Color.White
+
     val logoT = remember { Animatable(0f) }      // 0 -> 1: entrada del logo
-    val spin = remember { Animatable(-540f) }    // giro del yin-yang
+    val spin = remember { Animatable(0f) }       // giro continuo del yin-yang (grados)
+    val trails = remember { Animatable(0f) }     // estelas que orbitan
     val waves = remember { Animatable(0f) }      // ondas de luz
-    val orbit = remember { Animatable(0f) }      // chispas en órbita
-    val title = remember { Animatable(0f) }      // letras del nombre (0..1 a lo largo de las letras)
+    val title = remember { Animatable(0f) }      // letras del nombre
     val exit = remember { Animatable(0f) }       // salida
 
     LaunchedEffect(Unit) {
         coroutineScope {
-            launch { logoT.animateTo(1f, tween(900, easing = CubicBezierEasing(0.2f, 0.9f, 0.2f, 1f))) }
-            launch { spin.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessVeryLow)) }
-            launch { waves.animateTo(1f, tween(1700, easing = LinearEasing)) }
-            launch { orbit.animateTo(1f, tween(1800, easing = FastOutSlowInEasing)) }
-            launch { delay(650); title.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+            launch { logoT.animateTo(1f, tween(800, easing = CubicBezierEasing(0.2f, 0.9f, 0.2f, 1f))) }
+            // Arranca rápido y se queda girando suave hasta el final.
+            launch { spin.animateTo(900f, tween(2700, easing = CubicBezierEasing(0.15f, 0.55f, 0.35f, 1f))) }
+            launch { trails.animateTo(1f, tween(2700, easing = LinearEasing)) }
+            launch { waves.animateTo(1f, tween(1800, easing = LinearEasing)) }
+            launch { delay(900); title.animateTo(1f, tween(800, easing = FastOutSlowInEasing)) }
         }
-        delay(250)
-        exit.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        exit.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
         onFinished()
     }
 
@@ -87,39 +93,60 @@ fun LeviatanSplash(onFinished: () -> Unit) {
         Modifier
             .fillMaxSize()
             .graphicsLayer { alpha = 1f - e; scaleX = 1f + e * 0.12f; scaleY = 1f + e * 0.12f }
-            .background(Brush.radialGradient(listOf(Color(0xFF240640), Night), radius = 1400f))
+            .background(Brush.radialGradient(listOf(lerp(deep, Night, 0.55f), Night), radius = 1400f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onFinished() },
         contentAlignment = Alignment.Center,
     ) {
-        // Ondas de luz y chispas.
-        Canvas(Modifier.size(420.dp)) {
+        Canvas(Modifier.size(420.dp).graphicsLayer { translationY = -60.dp.toPx() }) {
             val c = center
             val base = size.minDimension / 2f
+            // Ondas de luz al aparecer.
             for (i in 0 until 3) {
                 val p = ((waves.value * 1.4f) - i * 0.22f).coerceIn(0f, 1f)
                 if (p <= 0f || p >= 1f) continue
-                val r = base * (0.3f + p * 0.7f)
                 drawCircle(
-                    color = (if (i % 2 == 0) Pink else Purple).copy(alpha = (1f - p) * 0.55f),
-                    radius = r, center = c, style = Stroke(width = 6f * (1f - p) + 1.5f),
+                    color = (if (i % 2 == 0) bright else deep).copy(alpha = (1f - p) * 0.5f),
+                    radius = base * (0.3f + p * 0.7f), center = c, style = Stroke(width = 6f * (1f - p) + 1.5f),
                 )
             }
-            // Halo suave detrás del logo.
+            // Halo que late.
+            val pulse = 0.85f + 0.15f * sin(trails.value * 6 * PI).toFloat()
             drawCircle(
                 brush = Brush.radialGradient(
-                    listOf(Purple.copy(alpha = 0.55f * logoT.value), Pink.copy(alpha = 0.18f * logoT.value), Color.Transparent),
-                    center = c, radius = base * 0.75f,
+                    listOf(deep.copy(alpha = 0.6f * logoT.value), bright.copy(alpha = 0.2f * logoT.value), Color.Transparent),
+                    center = c, radius = base * 0.8f * pulse,
                 ),
-                radius = base * 0.75f, center = c,
+                radius = base * 0.8f * pulse, center = c,
             )
-            // Chispas en espiral que se recogen hacia el logo.
-            val o = orbit.value
-            for (k in 0 until 18) {
-                val a = (k / 18f) * 2 * PI + o * 2.6 * PI
-                val rr = base * (0.95f - 0.45f * o) * (0.85f + (k % 3) * 0.08f)
-                val pos = Offset(c.x + (cos(a) * rr).toFloat(), c.y + (sin(a) * rr).toFloat())
-                val alpha = (sin(o * PI).toFloat()).coerceIn(0f, 1f) * 0.9f
-                drawCircle(if (k % 2 == 0) Blush.copy(alpha = alpha) else Pink.copy(alpha = alpha), radius = 3f + (k % 4), center = pos)
+            // Dos estelas (yin y yang) dando vueltas en sentidos contrarios.
+            val r = base * 0.62f
+            val a1 = trails.value * 720f
+            for (k in 0 until 14) {
+                val f = k / 14f
+                val alpha = (1f - f) * 0.85f * logoT.value
+                val w = (14f - k) * 0.9f + 2f
+                val angL = Math.toRadians((a1 - k * 7f).toDouble())
+                drawCircle(soft.copy(alpha = alpha), w, Offset(c.x + (cos(angL) * r).toFloat(), c.y + (sin(angL) * r).toFloat()))
+                val angD = Math.toRadians((180f - a1 + k * 7f).toDouble())
+                drawCircle(bright.copy(alpha = alpha), w, Offset(c.x + (cos(angD) * r * 1.08f).toFloat(), c.y + (sin(angD) * r * 1.08f).toFloat()))
+            }
+            // Adornos del tema en órbita lenta (llaves, gemas, anillos…), o chispas.
+            val count = 8
+            for (k in 0 until count) {
+                val ang = Math.toRadians((k * 360.0 / count) + trails.value * 90.0)
+                val rr = base * 0.92f
+                val pos = Offset(c.x + (cos(ang) * rr).toFloat(), c.y + (sin(ang) * rr).toFloat())
+                val al = ((trails.value - 0.15f) / 0.3f).coerceIn(0f, 1f) * 0.9f
+                if (palette.motif == app.leviatan.data.Motif.NONE) {
+                    drawCircle((if (k % 2 == 0) soft else bright).copy(alpha = al), 3f + (k % 3) * 2f, pos)
+                } else {
+                    drawContext.canvas.saveLayer(
+                        androidx.compose.ui.geometry.Rect(pos.x - 40f, pos.y - 40f, pos.x + 40f, pos.y + 40f),
+                        androidx.compose.ui.graphics.Paint().apply { alpha = al },
+                    )
+                    with(app.leviatan.ui.theme.MotifDraw) { glyph(palette, k, pos, 14.dp.toPx(), bright) }
+                    drawContext.canvas.restore()
+                }
             }
         }
 
@@ -131,17 +158,15 @@ fun LeviatanSplash(onFinished: () -> Unit) {
                     .size(170.dp)
                     .graphicsLayer {
                         rotationZ = spin.value
-                        scaleX = 0.25f + 0.75f * t; scaleY = 0.25f + 0.75f * t
+                        scaleX = 0.3f + 0.7f * t; scaleY = 0.3f + 0.7f * t
                         alpha = t.coerceIn(0f, 1f)
                     },
             )
             Spacer(Modifier.height(28.dp))
-            // LEVIATAN letra a letra.
             val word = "LEVIATAN"
             Row(horizontalArrangement = Arrangement.Center) {
                 word.forEachIndexed { i, ch ->
-                    val local = ((title.value * (word.length + 3)) - i).coerceIn(0f, 1f) / 1f
-                    val p = (local / 3f * 3f).coerceIn(0f, 1f)
+                    val p = ((title.value * (word.length + 3)) - i).coerceIn(0f, 1f)
                     Text(
                         ch.toString(),
                         color = Color.White,
@@ -159,7 +184,7 @@ fun LeviatanSplash(onFinished: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(
                 "Buses de Vigo",
-                color = Blush,
+                color = soft,
                 fontSize = 14.sp,
                 letterSpacing = 4.sp,
                 modifier = Modifier.graphicsLayer {
@@ -168,13 +193,14 @@ fun LeviatanSplash(onFinished: () -> Unit) {
                 },
             )
         }
-        // Barra de luz bajo el todo (sutil, indica carga).
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .graphicsLayer { translationY = -120f; alpha = 0.8f * logoT.value }
-                .size(width = (160 * waves.value).dp, height = 3.dp)
-                .background(Brush.horizontalGradient(listOf(Indigo, Pink, Indigo))),
+                .size(width = (160 * trails.value).dp, height = 3.dp)
+                .background(Brush.horizontalGradient(listOf(deep, bright, deep))),
         )
     }
 }
+
+private fun lerp(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t)

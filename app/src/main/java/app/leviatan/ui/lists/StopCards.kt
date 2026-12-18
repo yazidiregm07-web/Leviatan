@@ -1,5 +1,6 @@
 package app.leviatan.ui.lists
 
+import app.leviatan.ui.theme.motifCorner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -85,7 +86,7 @@ fun StopCard(
 ) {
     val lines = LeviatanApp.instance.repo.linesAt(stop.id)
     Surface(
-        modifier = modifier.fillMaxWidth().appear(),
+        modifier = modifier.fillMaxWidth().appear().motifCorner(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         onClick = onClick,

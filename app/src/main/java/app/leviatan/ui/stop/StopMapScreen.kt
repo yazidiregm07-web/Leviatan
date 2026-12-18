@@ -64,7 +64,7 @@ fun StopMapScreen(stopId: String, dark: Boolean, onBack: () -> Unit) {
                         if (fit == null) fit = (b.map { doubleArrayOf(it.lat, it.lon) } + listOf(doubleArrayOf(stop.lat, stop.lon)))
                     }
                     .onFailure { error = true; if (fit == null) fit = listOf(doubleArrayOf(stop.lat, stop.lon)) }
-                delay(20_000)
+                delay(10_000)
             }
         }
     }

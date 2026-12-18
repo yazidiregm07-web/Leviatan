@@ -84,7 +84,8 @@ import kotlinx.coroutines.delay
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-private const val REFRESH_MS = 20_000L
+/** El Concello recalcula las estimaciones más o menos cada 30–60 s: se consulta cada 10 s para pillarlas al momento. */
+private const val REFRESH_MS = 10_000L
 
 private fun lineRank(short: String): String {
     val first = if (short.startsWith("C")) 0 else if (short.firstOrNull()?.isDigit() == true) 1 else 2
@@ -354,7 +355,11 @@ private fun HeroArrival(a: LiveArrival, fetchedAt: Long, now: Long) {
             Row(verticalAlignment = Alignment.Bottom) {
                 // El número cambia deslizando hacia arriba (como un marcador).
                 androidx.compose.animation.AnimatedContent(
-                    targetState = if (a.minutes == 0 || left == 0L) "Llegando" else "${(left + 59) / 60}",
+                    targetState = when {
+                        a.minutes == 0 || left == 0L -> "Llegando"
+                        left < 60 -> "$left"
+                        else -> "${left / 60}"
+                    },
                     transitionSpec = {
                         (androidx.compose.animation.slideInVertically { it / 2 } + androidx.compose.animation.fadeIn()) togetherWith
                             (androidx.compose.animation.slideOutVertically { -it / 2 } + androidx.compose.animation.fadeOut())
@@ -373,7 +378,7 @@ private fun HeroArrival(a: LiveArrival, fetchedAt: Long, now: Long) {
                 if (a.minutes > 0 && left > 0) {
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "min",
+                        if (left < 60) "s" else "min %02d s".format(left % 60),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(bottom = 14.dp),

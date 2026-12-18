@@ -111,24 +111,30 @@ class TripService : Service() {
 
     private suspend fun run() {
         val app = LeviatanApp.instance
-        // Directo del próximo bus cada 30 s.
+        // Directo del próximo bus cada 12 s.
         scope.launch {
             while (isActive) {
                 val t = TripTracker.active.value ?: break
                 runCatching { refreshLive(t) }
-                delay(30_000)
+                delay(12_000)
+            }
+        }
+        // Sin moverse no llegan posiciones nuevas: se recalcula igual cada 10 s con la última,
+        // para que «Sal a las…» no se quede viejo mientras el bus se acerca.
+        scope.launch {
+            while (isActive) {
+                delay(10_000)
+                val t = TripTracker.active.value ?: break
+                val lat = t.lastLat ?: continue
+                val lon = t.lastLon ?: continue
+                recompute(lat, lon)
+                checkAlerts(TripTracker.active.value ?: break)
+                notifyTrip()
             }
         }
         app.location.updates(3000).collect { loc ->
             val t = TripTracker.active.value ?: return@collect
-            val now = LocalTime.now(TransitRepository.ZONE).toSecondOfDay()
-            var g = GuidanceEngine.compute(
-                t.journey, loc.latitude, loc.longitude, now, t.walkPaths,
-                lineName = { app.repo.lineOfRoute(it)?.shortName ?: it },
-                stopOf = { app.repo.stop(it) },
-            )
-            g = withLeaveTime(g, t, now)
-            TripTracker.update { it.copy(guidance = g, lastLat = loc.latitude, lastLon = loc.longitude) }
+            val g = recompute(loc.latitude, loc.longitude) ?: return@collect
             // Te has salido del camino a pie: se recalcula ese tramo desde donde estás.
             if (g.offRoute && System.currentTimeMillis() - lastReroute > 45_000) {
                 lastReroute = System.currentTimeMillis()
@@ -149,6 +155,21 @@ class TripService : Service() {
         }
     }
 
+    /** Calcula la indicación desde [lat]/[lon] con el directo más reciente y la guarda. */
+    private fun recompute(lat: Double, lon: Double): Guidance? {
+        val app = LeviatanApp.instance
+        val t = TripTracker.active.value ?: return null
+        val now = LocalTime.now(TransitRepository.ZONE).toSecondOfDay()
+        var g = GuidanceEngine.compute(
+            t.journey, lat, lon, now, t.walkPaths,
+            lineName = { app.repo.lineOfRoute(it)?.shortName ?: it },
+            stopOf = { app.repo.stop(it) },
+        )
+        g = withLeaveTime(g, t, now)
+        TripTracker.update { it.copy(guidance = g, lastLat = lat, lastLon = lon) }
+        return g
+    }
+
     /** Si aún sobra tiempo antes del primer bus que toca coger: "Sal a las HH:MM". */
     private fun withLeaveTime(g: Guidance, t: ActiveTrip, now: Int): Guidance {
         if (g.kind != GuidanceKind.WALK && g.kind != GuidanceKind.WAIT) return g
@@ -157,7 +178,7 @@ class TripService : Service() {
         val busIdx = t.journey.legs.indexOf(bus)
         if (busIdx > g.legIndex + 1) return g
         val line = LeviatanApp.instance.repo.lineOfRoute(bus.routeId)?.shortName ?: bus.routeId
-        val busIn = t.nextBusLive?.takeIf { t.nextBusLine == line }?.let { it * 60 } ?: (bus.start - now)
+        val busIn = t.nextBusLive?.takeIf { t.nextBusLine.equals(line, ignoreCase = true) }?.let { it * 60 } ?: (bus.start - now)
         return GuidanceEngine.leaveAt(g, now, busIn, line, bus.from.name)
     }
 
@@ -172,6 +193,7 @@ class TripService : Service() {
         val mins = live.filter { it.line.equals(line, ignoreCase = true) }.map { it.minutes }.sorted()
         lastLiveList = mins
         TripTracker.update { it.copy(nextBusLive = mins.firstOrNull(), nextBusLine = line) }
+        TripTracker.active.value?.let { a -> if (a.lastLat != null && a.lastLon != null) recompute(a.lastLat, a.lastLon) }
         checkAlerts(TripTracker.active.value ?: return)
         notifyTrip()
     }
@@ -283,14 +305,7 @@ class TripService : Service() {
     }
 
     /** Color del tema para la notificación (colorizada, como un panel del tema). */
-    private fun themeColor(): Int = when (LeviatanApp.instance.prefs.palette.value) {
-        app.leviatan.data.Palette.VAPORWAVE -> 0xFF7209B7
-        app.leviatan.data.Palette.PINHEIRO -> 0xFF15574A
-        app.leviatan.data.Palette.AZULES -> 0xFF1B2CC1
-        app.leviatan.data.Palette.ROJOS -> 0xFF892325
-        app.leviatan.data.Palette.BLANCO -> 0xFF424242
-        app.leviatan.data.Palette.NEGRO -> 0xFF1C1C1C
-    }.toInt()
+    private fun themeColor(): Int = LeviatanApp.instance.prefs.palette.value.notif.toInt()
 
     private fun buildNotification(t: ActiveTrip): Notification {
         val small = android.widget.RemoteViews(packageName, R.layout.notif_trip_small).also { TripViews.fill(this, it, t, big = false) }

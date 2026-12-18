@@ -1,5 +1,6 @@
 package app.leviatan.ui.lines
 
+import app.leviatan.ui.theme.motifCorner
 import app.leviatan.ui.alerts.AlertsBanner
 import app.leviatan.ui.alerts.AlertsScreen
 import app.leviatan.ui.alerts.alertsText
@@ -117,7 +118,7 @@ fun LinesScreen(onLineClick: (String) -> Unit) {
 @Composable
 private fun LineCard(li: LineInfo, onClick: () -> Unit) {
     Card(
-        Modifier.fillMaxWidth().appear().clickable(onClick = onClick),
+        Modifier.fillMaxWidth().appear().motifCorner().clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {

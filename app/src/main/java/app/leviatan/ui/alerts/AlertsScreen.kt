@@ -1,5 +1,6 @@
 package app.leviatan.ui.alerts
 
+import app.leviatan.ui.theme.motifCorner
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -140,7 +141,7 @@ fun TransitAlertCard(a: TransitAlert, onLineClick: (String) -> Unit = {}) {
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-        modifier = Modifier.fillMaxWidth().appear(),
+        modifier = Modifier.fillMaxWidth().appear().motifCorner(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(a.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

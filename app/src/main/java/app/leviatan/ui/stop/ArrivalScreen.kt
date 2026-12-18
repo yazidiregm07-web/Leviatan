@@ -88,7 +88,7 @@ fun ArrivalScreen(stopId: String, line: String, headsign: String, dark: Boolean,
                     }
                 }
                 if (fit == null) fit = listOf(doubleArrayOf(stop.lat, stop.lon))
-                delay(20_000)
+                delay(10_000)
             }
         }
     }

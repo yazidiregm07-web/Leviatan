@@ -96,15 +96,21 @@ object Widgets {
         app.leviatan.data.Palette.ROJOS -> R.drawable.wbg_rojos
         app.leviatan.data.Palette.BLANCO -> R.drawable.wbg_blanco
         app.leviatan.data.Palette.NEGRO -> R.drawable.wbg_negro
+        app.leviatan.data.Palette.CORONA -> R.drawable.wbg_corona
+        app.leviatan.data.Palette.CREPUSCULO -> R.drawable.wbg_crepusculo
+        app.leviatan.data.Palette.VIENTO -> R.drawable.wbg_viento
+        app.leviatan.data.Palette.HEROE -> R.drawable.wbg_heroe
+        app.leviatan.data.Palette.ESMERALDA -> R.drawable.wbg_esmeralda
+        app.leviatan.data.Palette.ZAFIRO -> R.drawable.wbg_zafiro
+        app.leviatan.data.Palette.RUBI -> R.drawable.wbg_rubi
+        app.leviatan.data.Palette.SUPERSONICO -> R.drawable.wbg_supersonico
+        app.leviatan.data.Palette.SOMBRA -> R.drawable.wbg_sombra
+        app.leviatan.data.Palette.ZORRO -> R.drawable.wbg_zorro
+        app.leviatan.data.Palette.GUARDIAN -> R.drawable.wbg_guardian
+        app.leviatan.data.Palette.METAL -> R.drawable.wbg_metal
     }
 
-    private fun accent(): Int = when (LeviatanApp.instance.prefs.palette.value) {
-        app.leviatan.data.Palette.VAPORWAVE -> 0xFFFFB3D1
-        app.leviatan.data.Palette.PINHEIRO -> 0xFFB7E7CE
-        app.leviatan.data.Palette.AZULES -> 0xFFABD2FA
-        app.leviatan.data.Palette.ROJOS -> 0xFFFFCAD0
-        else -> 0xFFFFFFFF
-    }.toInt()
+    private fun accent(): Int = LeviatanApp.instance.prefs.palette.value.accent.toInt()
 
     /** Aplica el estilo del tema (fondo, marca de agua del logo, acento) a un widget. */
     private fun RemoteViews.themed(hasBig: Boolean = false): RemoteViews {
