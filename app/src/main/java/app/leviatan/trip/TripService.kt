@@ -82,6 +82,7 @@ class TripService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
     private val fired = HashSet<String>()
+    private var waitingToLeave = false
     private var lastReroute = 0L
     private var lastWidget = 0L
 
@@ -126,6 +127,7 @@ class TripService : Service() {
                 lineName = { app.repo.lineOfRoute(it)?.shortName ?: it },
                 stopOf = { app.repo.stop(it) },
             )
+            g = withLeaveTime(g, t, now)
             TripTracker.update { it.copy(guidance = g, lastLat = loc.latitude, lastLon = loc.longitude) }
             // Te has salido del camino a pie: se recalcula ese tramo desde donde estás.
             if (g.offRoute && System.currentTimeMillis() - lastReroute > 45_000) {
@@ -145,6 +147,18 @@ class TripService : Service() {
                 stopSelf()
             }
         }
+    }
+
+    /** Si aún sobra tiempo antes del primer bus que toca coger: "Sal a las HH:MM". */
+    private fun withLeaveTime(g: Guidance, t: ActiveTrip, now: Int): Guidance {
+        if (g.kind != GuidanceKind.WALK && g.kind != GuidanceKind.WAIT) return g
+        val bus = t.journey.legs.drop(g.legIndex).filterIsInstance<BusLeg>().firstOrNull() ?: return g
+        // Solo para el bus que viene justo después de este tramo (no a mitad de un trasbordo largo).
+        val busIdx = t.journey.legs.indexOf(bus)
+        if (busIdx > g.legIndex + 1) return g
+        val line = LeviatanApp.instance.repo.lineOfRoute(bus.routeId)?.shortName ?: bus.routeId
+        val busIn = t.nextBusLive?.takeIf { t.nextBusLine == line }?.let { it * 60 } ?: (bus.start - now)
+        return GuidanceEngine.leaveAt(g, now, busIn, line, bus.from.name)
     }
 
     /** Próximo bus que tienes que coger (el del tramo actual o el siguiente). */
@@ -183,6 +197,15 @@ class TripService : Service() {
             GuidanceKind.ARRIVED -> once("arrived") { alert("Has llegado", g.detail, vibrate = false) }
             else -> Unit
         }
+        // Era "Sal a las…" y ya ha llegado la hora.
+        if (g.kind == GuidanceKind.LEAVE_AT) waitingToLeave = true
+        else if (waitingToLeave && (g.kind == GuidanceKind.WALK || g.kind == GuidanceKind.WAIT) && bus != null) {
+            waitingToLeave = false
+            val l = app.repo.lineOfRoute(bus.routeId)?.shortName ?: bus.routeId
+            once("leave:$busKey") {
+                alert("¡Sal ya!", "El $l pasa por ${bus.from.name}" + (t.nextBusLive?.let { " en $it min" } ?: " a las ${GuidanceEngine.clock(bus.start)}"))
+            }
+        }
         val live = t.nextBusLive ?: return
         val line = t.nextBusLine ?: return
         // Antes de subir: ¿te da tiempo andando?
@@ -204,7 +227,7 @@ class TripService : Service() {
         }
         // Aviso de "tu bus está a X min" con el margen de Ajustes.
         val margin = app.prefs.alertMinutes.value
-        if ((g.kind == GuidanceKind.WAIT || g.kind == GuidanceKind.WALK) && live <= margin) {
+        if ((g.kind == GuidanceKind.WAIT || g.kind == GuidanceKind.WALK || g.kind == GuidanceKind.LEAVE_AT) && live <= margin) {
             once("near:$busKey") {
                 alert(if (live <= 0) "Tu $line está llegando" else "Tu $line llega en $live min", bus?.let { "Parada ${it.from.name} · dirección ${it.headsign}" } ?: "")
             }
@@ -244,26 +267,154 @@ class TripService : Service() {
         if (now - lastWidget > 15_000) { lastWidget = now; Widgets.updateTrip(this) }
     }
 
-    private fun buildNotification(t: ActiveTrip): Notification {
+    /** Color del tema para la notificación (colorizada, como un panel del tema). */
+    private fun themeColor(): Int = when (LeviatanApp.instance.prefs.palette.value) {
+        app.leviatan.data.Palette.VAPORWAVE -> 0xFF7209B7
+        app.leviatan.data.Palette.PINHEIRO -> 0xFF15574A
+        app.leviatan.data.Palette.AZULES -> 0xFF1B2CC1
+        app.leviatan.data.Palette.ROJOS -> 0xFF892325
+        app.leviatan.data.Palette.BLANCO -> 0xFF424242
+        app.leviatan.data.Palette.NEGRO -> 0xFF1C1C1C
+    }.toInt()
+
+    /** Tramo de bus que manda en la notificación y en qué parada vas (índice). */
+    private fun busFocus(t: ActiveTrip): Pair<BusLeg, Int>? {
+        val app = LeviatanApp.instance
         val g = t.guidance
-        val extra = if (t.nextBusLive != null && t.nextBusLine != null && g.kind in setOf(GuidanceKind.WALK, GuidanceKind.WAIT)) {
-            " · ${t.nextBusLine} en directo: ${if (t.nextBusLive <= 0) "llegando" else "${t.nextBusLive} min"}"
-        } else ""
-        val arrive = "Llegas a las ${GuidanceEngine.clock(t.journey.arrive)}"
+        val onBus = g.kind in setOf(GuidanceKind.ON_BUS, GuidanceKind.ALIGHT_NEXT, GuidanceKind.ALIGHT_NOW)
+        val leg = if (onBus) t.journey.legs.getOrNull(g.legIndex) as? BusLeg else nextBus(t)
+        leg ?: return null
+        if (!onBus) return leg to 0
+        val lat = t.lastLat ?: return leg to 0
+        val lon = t.lastLon ?: return leg to 0
+        val stops = leg.stopIds.mapNotNull { app.repo.stop(it) }
+        val i = stops.indices.minByOrNull { TransitRepository.distanceMeters(lat, lon, stops[it].lat, stops[it].lon) } ?: 0
+        return leg to i
+    }
+
+    private fun stopLabel(p: app.leviatan.data.TripPoint): String {
+        val n = p.stopId?.let { LeviatanApp.instance.repo.stop(it)?.number }
+        return if (n != null) "${p.name} (nº $n)" else p.name
+    }
+
+    private fun fillViews(v: android.widget.RemoteViews, t: ActiveTrip, big: Boolean) {
+        val app = LeviatanApp.instance
+        val g = t.guidance
+        val focus = busFocus(t)
+        val leg = focus?.first
+        val line = leg?.let { app.repo.lineOfRoute(it.routeId)?.shortName ?: it.routeId }
+        val onBus = g.kind in setOf(GuidanceKind.ON_BUS, GuidanceKind.ALIGHT_NEXT, GuidanceKind.ALIGHT_NOW)
+
+        // Chapa de la línea (o "A pie" si ya no quedan buses).
+        if (line != null) {
+            v.setTextViewText(R.id.badge, line)
+            val c = app.repo.line(line)?.color?.toInt()
+            if (c != null) {
+                v.setInt(R.id.badge, "setBackgroundColor", c)
+                val lum = (0.299 * (c shr 16 and 0xFF) + 0.587 * (c shr 8 and 0xFF) + 0.114 * (c and 0xFF)) / 255
+                v.setTextColor(R.id.badge, if (lum > 0.55) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
+            }
+        } else {
+            v.setTextViewText(R.id.badge, "A pie")
+        }
+
+        // Título, detalle y número grande.
+        when {
+            onBus && leg != null -> {
+                v.setTextViewText(R.id.title, g.title)
+                v.setTextViewText(R.id.sub, "Bájate en ${stopLabel(leg.to)}")
+                v.setTextViewText(R.id.big, GuidanceEngine.clock(leg.end))
+                v.setTextViewText(R.id.bigLabel, "bajas")
+            }
+            leg != null -> {
+                v.setTextViewText(R.id.title, if (g.kind == GuidanceKind.WAIT) "Pasa por ${stopLabel(leg.from)}" else g.title)
+                v.setTextViewText(
+                    R.id.sub,
+                    if (g.kind == GuidanceKind.LEAVE_AT) g.detail else "${GuidanceEngine.clock(leg.start)} · dirección ${leg.headsign}",
+                )
+                val live = t.nextBusLive
+                if (live != null) {
+                    v.setTextViewText(R.id.big, if (live <= 0) "ya" else "$live min")
+                    v.setTextViewText(R.id.bigLabel, "en directo")
+                } else {
+                    v.setTextViewText(R.id.big, GuidanceEngine.clock(leg.start))
+                    v.setTextViewText(R.id.bigLabel, "programado")
+                }
+            }
+            else -> {
+                v.setTextViewText(R.id.title, g.title)
+                v.setTextViewText(R.id.sub, g.detail)
+                v.setTextViewText(R.id.big, GuidanceEngine.clock(t.journey.arrive))
+                v.setTextViewText(R.id.bigLabel, "llegas")
+            }
+        }
+        if (!big) return
+
+        // Paradas del bus en puntos (las ya pasadas, rellenas).
+        v.removeAllViews(R.id.dots)
+        if (leg != null) {
+            val n = leg.stopIds.size
+            val current = focus.second
+            val idx = if (n <= 10) (0 until n).toList()
+            else ((0 until 10).map { it * (n - 1) / 9 } + current).distinct().sorted()
+            idx.forEachIndexed { k, i ->
+                val passed = onBus && i <= current
+                val dot = android.widget.RemoteViews(packageName, if (k == 0) R.layout.notif_dot_first else R.layout.notif_dot)
+                dot.setImageViewResource(
+                    R.id.dot,
+                    when {
+                        i == n - 1 -> R.drawable.notif_dot_end
+                        passed || (k == 0 && !onBus) -> R.drawable.notif_dot_full
+                        else -> R.drawable.notif_dot_empty
+                    },
+                )
+                if (k > 0) dot.setInt(R.id.seg, "setImageAlpha", if (passed) 255 else 120)
+                v.addView(R.id.dots, dot)
+            }
+            v.setTextViewText(R.id.fromStop, leg.from.name)
+            v.setTextViewText(R.id.toStop, leg.to.name)
+        } else {
+            v.setTextViewText(R.id.fromStop, "")
+            v.setTextViewText(R.id.toStop, t.journey.legs.last().to.name)
+        }
+        v.setTextViewText(
+            R.id.chip,
+            when (g.kind) {
+                GuidanceKind.LEAVE_AT -> "Aún no hace falta salir"
+                GuidanceKind.LOCATING -> "Buscando tu ubicación"
+                GuidanceKind.WALK -> if (leg != null) "Camina a la parada" else "Camina al destino"
+                GuidanceKind.WAIT -> "Espera en la parada"
+                GuidanceKind.ON_BUS -> "En el bus"
+                GuidanceKind.ALIGHT_NEXT -> "Bájate en la próxima"
+                GuidanceKind.ALIGHT_NOW -> "Bájate aquí"
+                GuidanceKind.ARRIVED -> "Has llegado"
+            },
+        )
+        v.setTextViewText(R.id.arrive, "llegas ${GuidanceEngine.clock(t.journey.arrive)}")
+    }
+
+    private fun buildNotification(t: ActiveTrip): Notification {
+        val small = android.widget.RemoteViews(packageName, R.layout.notif_trip_small).also { fillViews(it, t, big = false) }
+        val big = android.widget.RemoteViews(packageName, R.layout.notif_trip_big).also { fillViews(it, t, big = true) }
+        val dest = t.journey.legs.last().to.name
         return NotificationCompat.Builder(this, CH_TRIP)
             .setSmallIcon(R.drawable.ic_stat_bus)
-            .setContentTitle(g.title)
-            .setContentText((g.detail + extra).ifEmpty { arrive })
-            .setSubText(arrive)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(listOf(g.detail + extra, arrive).filter { it.isNotEmpty() }.joinToString("\n")))
-            .setProgress(100, (g.progress * 100).toInt(), false)
+            .setContentTitle(t.guidance.title)
+            .setContentText(t.guidance.detail)
+            .setSubText("Tu viaje · a $dest")
+            .setCustomContentView(small)
+            .setCustomBigContentView(big)
+            .setCustomHeadsUpContentView(small)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setColor(themeColor())
+            .setColorized(true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openIntent(this))
-            .addAction(0, "Terminar", PendingIntent.getService(
+            .addAction(0, "Terminar viaje", PendingIntent.getService(
                 this, 1, Intent(this, TripService::class.java).setAction(ACTION_STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             ))

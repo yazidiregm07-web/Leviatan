@@ -64,6 +64,8 @@ object Widgets {
         stopProviders.forEach { cls -> ids(c, cls).forEach { updateStop(c, cls, it) } }
         updateTrip(c)
         ids(c, RouteWidget::class.java).forEach { updateRoute(c, it) }
+        ids(c, NearWidget::class.java).forEach { updateNear(c, it) }
+        ids(c, FavoritesWidget::class.java).forEach { updateFavorites(c, it) }
     }
 
     private fun refreshIntent(c: Context, cls: Class<*>, id: Int): PendingIntent = PendingIntent.getBroadcast(
@@ -161,6 +163,75 @@ object Widgets {
         v.setTextViewText(R.id.subtitle, sub)
         v.setOnClickPendingIntent(R.id.root, click)
         return v
+    }
+
+    // ------------------------------------------------------------------ cerca de ti
+
+    fun updateNear(c: Context, id: Int, pending: (() -> Unit)? = null) {
+        val app = LeviatanApp.instance
+        val mgr = AppWidgetManager.getInstance(c)
+        val loc = app.location.lastKnown()
+        val stop = loc?.let { app.repo.nearby(it.latitude, it.longitude, 1).firstOrNull() }
+        if (stop == null) {
+            mgr.updateAppWidget(id, simple(c, R.layout.widget_stop, "Cerca de ti", "Abre Leviatan con la ubicación activada", openApp(c, code = 9)))
+            pending?.invoke(); return
+        }
+        val (s, d) = stop
+        scope.launch {
+            try {
+                val live = withTimeoutOrNull(9000) { runCatching { app.repo.liveArrivals(s) }.getOrNull() }
+                val list = live ?: app.repo.cachedLive(s.id)?.arrivals.orEmpty()
+                val v = stopViews(c, NearWidget::class.java, id, s.name, s.number, list, 3, (if (live != null) "En directo" else "Sin conexión") + " · a $d m")
+                v.setTextViewText(R.id.title, "Cerca de ti · ${s.name}")
+                mgr.updateAppWidget(id, v)
+            } finally {
+                pending?.invoke()
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ favoritas
+
+    fun updateFavorites(c: Context, id: Int, pending: (() -> Unit)? = null) {
+        val app = LeviatanApp.instance
+        val mgr = AppWidgetManager.getInstance(c)
+        val favs = app.prefs.favorites.value.mapNotNull { app.repo.stop(it) }.take(4)
+        if (favs.isEmpty()) {
+            mgr.updateAppWidget(id, simple(c, R.layout.widget_stop, "Tus paradas", "Marca paradas con la estrella en Leviatan", openApp(c, code = 8)))
+            pending?.invoke(); return
+        }
+        scope.launch {
+            try {
+                val lives = favs.map { s ->
+                    s to (withTimeoutOrNull(8000) { runCatching { app.repo.liveArrivals(s) }.getOrNull() } ?: app.repo.cachedLive(s.id)?.arrivals.orEmpty())
+                }
+                val v = RemoteViews(c.packageName, R.layout.widget_stop)
+                v.setTextViewText(R.id.title, "Tus paradas")
+                val now = LocalTime.now(TransitRepository.ZONE)
+                v.setTextViewText(R.id.subtitle, "En directo · ${"%02d:%02d".format(now.hour, now.minute)}")
+                v.removeAllViews(R.id.rows)
+                lives.forEach { (s, list) ->
+                    val a = list.firstOrNull()
+                    val r = RemoteViews(c.packageName, R.layout.widget_row)
+                    r.setTextViewText(R.id.line, a?.line ?: "—")
+                    val color = a?.let { app.repo.line(it.line)?.color?.toInt() }
+                    if (color != null) {
+                        r.setInt(R.id.line, "setBackgroundColor", color)
+                        r.setTextColor(R.id.line, if (luminance(color) > 0.55) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
+                    }
+                    r.setTextViewText(R.id.head, s.name)
+                    r.setTextViewText(R.id.min, a?.let { minutesText(it.minutes) } ?: "")
+                    r.setOnClickPendingIntent(R.id.head, openApp(c, { it.putExtra(EXTRA_OPEN_STOP, s.id) }, 500 + s.number))
+                    v.addView(R.id.rows, r)
+                }
+                v.setViewVisibility(R.id.empty, View.GONE)
+                v.setOnClickPendingIntent(R.id.root, openApp(c, code = 8))
+                v.setOnClickPendingIntent(R.id.refresh, refreshIntent(c, FavoritesWidget::class.java, id))
+                mgr.updateAppWidget(id, v)
+            } finally {
+                pending?.invoke()
+            }
+        }
     }
 
     // ------------------------------------------------------------------ tu viaje
@@ -297,4 +368,12 @@ class TripWidget : BaseWidget() {
 
 class RouteWidget : BaseWidget() {
     override fun update(c: Context, id: Int, done: (() -> Unit)?) = Widgets.updateRoute(c, id, done)
+}
+
+class NearWidget : BaseWidget() {
+    override fun update(c: Context, id: Int, done: (() -> Unit)?) = Widgets.updateNear(c, id, done)
+}
+
+class FavoritesWidget : BaseWidget() {
+    override fun update(c: Context, id: Int, done: (() -> Unit)?) = Widgets.updateFavorites(c, id, done)
 }

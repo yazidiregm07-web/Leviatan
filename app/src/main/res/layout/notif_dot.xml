@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+    android:orientation="horizontal" android:gravity="center_vertical">
+    <ImageView android:id="@+id/seg" android:layout_width="0dp" android:layout_weight="1" android:layout_height="2dp"
+        android:src="@drawable/notif_dot_full" android:scaleType="fitXY" android:alpha="0.55" />
+    <ImageView android:id="@+id/dot" android:layout_width="10dp" android:layout_height="10dp"
+        android:src="@drawable/notif_dot_empty" />
+</LinearLayout>

@@ -439,57 +439,31 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
     }
     val firstBus = journey.buses.firstOrNull()
     val catch = liveCatch(journey, live)
-    // Tamaño del mapa: 0 pequeño, 1 mediano, 2 grande, 3 pantalla completa.
-    var mapSize by rememberSaveable { mutableIntStateOf(1) }
-    var mapRef by remember { mutableStateOf<org.maplibre.android.maps.MapLibreMap?>(null) }
+    // Panel deslizable: arrástralo hacia abajo para ver más mapa, hacia arriba para ver los pasos.
+    val sheetState = androidx.compose.material3.rememberBottomSheetScaffoldState()
+    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
     val origin = journey.legs.first().from
     val dest = journey.legs.last().to
     val fit = remember(journey) { journey.legs.flatMap { listOf(doubleArrayOf(it.from.lat, it.from.lon), doubleArrayOf(it.to.lat, it.to.lon)) } }
     val primary = MaterialTheme.colorScheme.primary.toArgb()
     val tertiary = MaterialTheme.colorScheme.tertiary.toArgb()
 
-    Scaffold(
+    androidx.compose.material3.BottomSheetScaffold(
+        scaffoldState = sheetState,
+        sheetPeekHeight = screenH * 0.42f,
+        sheetShadowElevation = 8.dp,
         topBar = {
             TopAppBar(
                 title = { Text("${clock(journey.depart)} → ${clock(journey.arrive)} · ${durationText(journey.duration)}") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
             )
         },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            val mapWeight = when (mapSize) { 0 -> 0.25f; 1 -> if (guiding) 0.55f else 0.42f; 2 -> 0.72f; else -> 1f }
-            Box(Modifier.fillMaxWidth().weight(mapWeight)) {
-                TransitMap(
-                    dark = dark,
-                    stops = legStops,
-                    routes = shapes,
-                    places = listOf(MapPlace(origin.lat, origin.lon, origin.name, tertiary), MapPlace(dest.lat, dest.lon, dest.name, primary)) +
-                        journey.buses.map { b ->
-                            MapPlace(b.from.lat, b.from.lon, b.from.name, (app.repo.lineOfRoute(b.routeId)?.color ?: 0xFF5E717C).toInt())
-                        },
-                    fitTo = fit,
-                    showUserLocation = true,
-                    stopLabelsMinZoom = 14f,
-                    onStopClick = onStopClick,
-                    followUser = guiding,
-                    compactStops = true,
-                    onMapReady = { mapRef = it },
-                    modifier = Modifier.fillMaxSize(),
-                )
-                MapControls(
-                    canGrow = mapSize < 3,
-                    canShrink = mapSize > 0,
-                    onGrow = { mapSize = (mapSize + 1).coerceAtMost(3) },
-                    onShrink = { mapSize = (mapSize - 1).coerceAtLeast(0) },
-                    onZoomIn = { mapRef?.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.zoomIn()) },
-                    onZoomOut = { mapRef?.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.zoomOut()) },
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp),
-                )
-            }
+        sheetContent = {
+          Column(Modifier.fillMaxWidth().height(screenH * 0.82f)) {
             if (guiding) GuidanceBanner(active) { TripTracker.stop(context) }
-            if (mapSize < 3) LazyColumn(
-                Modifier.fillMaxWidth().weight(1f - mapWeight),
-                contentPadding = PaddingValues(16.dp),
+            LazyColumn(
+                Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             ) {
                 item {
                     Text(durationText(journey.duration), fontSize = 34.sp, fontWeight = FontWeight.Black)
@@ -547,6 +521,29 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                 }
                 item { StepEndpoint(clock(journey.arrive), "Llegas a ${dest.name}", MaterialTheme.colorScheme.primary) }
             }
+          }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+            TransitMap(
+                dark = dark,
+                stops = legStops,
+                routes = shapes,
+                places = listOf(MapPlace(origin.lat, origin.lon, origin.name, tertiary), MapPlace(dest.lat, dest.lon, dest.name, primary)) +
+                    journey.buses.map { b ->
+                        MapPlace(b.from.lat, b.from.lon, b.from.name, (app.repo.lineOfRoute(b.routeId)?.color ?: 0xFF5E717C).toInt())
+                    },
+                fitTo = fit,
+                showUserLocation = true,
+                stopLabelsMinZoom = 14f,
+                onStopClick = onStopClick,
+                followUser = guiding,
+                compactStops = true,
+                locateButton = true,
+                locateAlignment = Alignment.TopEnd,
+                bottomInset = screenH * 0.42f,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
@@ -558,33 +555,6 @@ private fun StepEndpoint(time: String, text: String, color: Color) {
         Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) { Dot(color, 16) }
         Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-    }
-}
-
-/** Botones sobre el mapa: agrandar/achicar el mapa y acercar/alejar. */
-@Composable
-private fun MapControls(
-    canGrow: Boolean,
-    canShrink: Boolean,
-    onGrow: () -> Unit,
-    onShrink: () -> Unit,
-    onZoomIn: () -> Unit,
-    onZoomOut: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), shadowElevation = 3.dp) {
-            Column {
-                IconButton(onClick = onZoomIn) { Icon(Icons.Filled.Add, "Acercar") }
-                IconButton(onClick = onZoomOut) { Icon(Icons.Filled.Remove, "Alejar") }
-            }
-        }
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), shadowElevation = 3.dp) {
-            Column {
-                IconButton(onClick = onGrow, enabled = canGrow) { Icon(Icons.Filled.OpenInFull, "Agrandar mapa") }
-                IconButton(onClick = onShrink, enabled = canShrink) { Icon(Icons.Filled.CloseFullscreen, "Achicar mapa") }
-            }
-        }
     }
 }
 
@@ -713,7 +683,7 @@ private fun GuidanceBanner(active: ActiveTrip?, onStop: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(g.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     if (g.detail.isNotEmpty()) Text(g.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    if (active?.nextBusLive != null && active.nextBusLine != null && g.kind in setOf(GuidanceKind.WALK, GuidanceKind.WAIT)) {
+                    if (active?.nextBusLive != null && active.nextBusLine != null && g.kind in setOf(GuidanceKind.LEAVE_AT, GuidanceKind.WALK, GuidanceKind.WAIT)) {
                         Spacer(Modifier.height(4.dp))
                         LiveTag(active.nextBusLive)
                     }

@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.leviatan.ui.components.LineBadge
+import app.leviatan.widget.FavoritesWidget
+import app.leviatan.widget.NearWidget
 import app.leviatan.widget.RouteWidget
 import app.leviatan.widget.StopLargeWidget
 import app.leviatan.widget.StopMediumWidget
@@ -68,6 +70,12 @@ fun WidgetsScreen() {
                 "Praza de América · 14",
                 listOf(Triple("C1", "Guixar", "3 min"), Triple("10", "Teis", "6 min"), Triple("4A", "Coia", "11 min"), Triple("12B", "Hospital", "14 min"), Triple("C3d", "Encarnación", "17 min")),
             )
+        },
+        WidgetSpec("Cerca de ti", "La parada más cercana a donde estás, con sus próximos buses.", NearWidget::class.java) {
+            RowsPreview("Cerca de ti · Urzaiz 52", listOf(Triple("10", "Teis", "2 min"), Triple("C3d", "Encarnación", "5 min"), Triple("15A", "Samil", "9 min")))
+        },
+        WidgetSpec("Tus paradas", "El próximo bus de cada una de tus paradas favoritas (hasta 4).", FavoritesWidget::class.java) {
+            RowsPreview("Tus paradas", listOf(Triple("17", "Castrelos 121", "7 min"), Triple("C1", "Policarpo Sanz", "3 min"), Triple("10", "Urzaiz 52", "12 min")))
         },
         WidgetSpec("Tu viaje", "El paso del viaje en curso: camina, espera, quedan X paradas, bájate en la próxima.", TripWidget::class.java) {
             BigPreview("Tu viaje · llegas a las 19:42", "Quedan 3 paradas", "Bájate en Vialia hacia las 19:35", progress = 0.6f)

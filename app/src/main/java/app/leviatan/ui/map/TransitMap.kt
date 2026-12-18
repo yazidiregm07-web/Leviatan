@@ -108,6 +108,9 @@ fun TransitMap(
     onBusClick: ((String) -> Unit)? = null,
     /** Botón de "mi ubicación" sobre el mapa (por defecto, si se muestra tu ubicación). */
     locateButton: Boolean = showUserLocation,
+    locateAlignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.BottomStart,
+    /** Espacio tapado abajo (p. ej. un panel deslizable), para encuadrar el recorrido en lo visible. */
+    bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
     onMapReady: (MapLibreMap) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -248,7 +251,8 @@ fun TransitMap(
             m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(pts[0][0], pts[0][1]), 16.0))
         } else {
             val b = LatLngBounds.Builder().apply { pts.forEach { include(LatLng(it[0], it[1])) } }.build()
-            m.moveCamera(CameraUpdateFactory.newLatLngBounds(b, 80))
+            val extra = (bottomInset.value * context.resources.displayMetrics.density).toInt()
+            m.moveCamera(CameraUpdateFactory.newLatLngBounds(b, 80, 80, 80, 80 + extra))
         }
     }
     LaunchedEffect(style, showUserLocation) {
@@ -285,7 +289,7 @@ fun TransitMap(
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(12.dp),
+                modifier = Modifier.align(locateAlignment).padding(12.dp),
             ) {
                 androidx.compose.material3.Icon(
                     androidx.compose.material.icons.Icons.Filled.MyLocation, "Mi ubicación",

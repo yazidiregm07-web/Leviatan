@@ -46,3 +46,21 @@ class GuidanceTest {
         assertEquals(GuidanceKind.ARRIVED, at(dest.lat, dest.lon, 37_300).kind)
     }
 }
+
+class LeaveAtTest {
+    @Test
+    fun saysWhenToLeave() {
+        val g = Guidance("Espera el 17", "", GuidanceKind.WAIT, 1, 0f, 24)
+        val r = GuidanceEngine.leaveAt(g, 13 * 3600 + 28 * 60, 10 * 60, "17", "Castrelos 121")
+        assertEquals(GuidanceKind.LEAVE_AT, r.kind)
+        // 10 min de bus - 20 s andando - 1 min de margen -> salir hacia las 13:36
+        assertEquals("Sal a las 13:36", r.title)
+        assertTrue(r.detail.contains("pasa en 10 min"))
+    }
+
+    @Test
+    fun noLeaveTimeWhenTight() {
+        val g = Guidance("Camina", "", GuidanceKind.WALK, 0, 0f, 600)
+        assertEquals(GuidanceKind.WALK, GuidanceEngine.leaveAt(g, 0, 9 * 60, "10", "X").kind)
+    }
+}

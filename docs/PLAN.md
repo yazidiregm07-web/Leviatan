@@ -102,6 +102,12 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ (v0.9.1) Tocar un bus en el mapa abre su línea
 - Ya estaban: "Programado" cuando falla el directo e invertir origen y destino
 
+### v0.9.2 · Pedido tras ver la 0.9.1 ✅
+- ✅ Notificación de Tu viaje con el color del tema: línea, "Pasa por… (nº)", minutos en directo grandes, paradas del bus en puntos, "Espera en la parada" y hora de llegada
+- ✅ "Sal a las HH:MM" cuando aún sobra tiempo antes de que pase el bus, y aviso "¡Sal ya!" cuando llega la hora
+- ✅ Detalle de la ruta: mapa a pantalla completa con panel deslizable (barrita para subir y bajar); fuera los botones + y −
+- ✅ Widgets nuevos: Cerca de ti y Tus paradas
+
 ### Siguiente: estética y fluidez (pedido 18/12, después de la prueba)
 - Transiciones suaves entre pantallas, animaciones y pulido visual general
 

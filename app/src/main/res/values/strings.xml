@@ -11,4 +11,6 @@
     <string name="sc_work_long">Ruta al Trabajo</string>
     <string name="sc_near">Parada cercana</string>
     <string name="sc_near_long">Parada más cercana</string>
+    <string name="widget_near_desc">Cerca de ti: la parada más cercana con sus próximos buses</string>
+    <string name="widget_favorites_desc">Tus paradas: el próximo bus de cada parada favorita</string>
 </resources>

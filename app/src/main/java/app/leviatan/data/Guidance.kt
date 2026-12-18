@@ -3,7 +3,7 @@ package app.leviatan.data
 import kotlin.math.roundToInt
 
 /** Qué está pasando en el viaje ahora mismo. */
-enum class GuidanceKind { LOCATING, WALK, WAIT, ON_BUS, ALIGHT_NEXT, ALIGHT_NOW, ARRIVED }
+enum class GuidanceKind { LOCATING, LEAVE_AT, WALK, WAIT, ON_BUS, ALIGHT_NEXT, ALIGHT_NOW, ARRIVED }
 
 /**
  * Indicación del viaje en curso.
@@ -26,6 +26,24 @@ data class Guidance(
 }
 
 object GuidanceEngine {
+
+    /**
+     * Antes de subir al bus: si todavía sobra tiempo, en vez de "Espera" o "Camina" se dice
+     * a qué hora salir. [busInSec] son los segundos hasta que pasa el bus (directo o programado).
+     */
+    fun leaveAt(g: Guidance, nowSec: Int, busInSec: Int, line: String, stopName: String, marginSec: Int = 60): Guidance {
+        if (g.kind != GuidanceKind.WALK && g.kind != GuidanceKind.WAIT) return g
+        val walkSec = ((g.metersLeft ?: 0) / 1.25).toInt()
+        val slack = busInSec - walkSec - marginSec
+        if (slack < 90) return g
+        val walkMin = (walkSec + 59) / 60
+        val busMin = busInSec / 60
+        return g.copy(
+            title = "Sal a las ${clock(nowSec + slack)}",
+            detail = "El $line pasa en $busMin min" + if (walkMin > 0) " · $walkMin min andando hasta $stopName" else " por $stopName",
+            kind = GuidanceKind.LEAVE_AT,
+        )
+    }
 
     fun clock(secondsOfDay: Int): String {
         val s = ((secondsOfDay % 86_400) + 86_400) % 86_400
