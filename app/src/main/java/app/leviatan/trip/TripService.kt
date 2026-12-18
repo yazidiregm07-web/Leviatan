@@ -198,7 +198,15 @@ class TripService : Service() {
         val live: List<LiveArrival> = app.repo.liveArrivals(stop)
         val mins = live.filter { it.line.equals(line, ignoreCase = true) }.map { it.minutes }.sorted()
         lastLiveList = mins
-        TripTracker.update { it.copy(nextBusLive = mins.firstOrNull(), nextBusLine = line) }
+        // El bus de tu plan, no el primero que pase: el del directo más cercano a la hora prevista
+        // (si ya vas en él o ya ha pasado la hora, el primero).
+        val now = LocalTime.now(TransitRepository.ZONE).toSecondOfDay()
+        val expected = (bus.start - now) / 60
+        val pick = when {
+            expected <= 1 -> mins.firstOrNull()
+            else -> mins.filter { kotlin.math.abs(it - expected) <= 8 }.minByOrNull { kotlin.math.abs(it - expected) }
+        }
+        TripTracker.update { it.copy(nextBusLive = pick, nextBusLine = line) }
         TripTracker.active.value?.let { a -> if (a.lastLat != null && a.lastLon != null) recompute(a.lastLat, a.lastLon) }
         checkAlerts(TripTracker.active.value ?: return)
         notifyTrip()

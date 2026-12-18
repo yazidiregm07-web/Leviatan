@@ -141,6 +141,9 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ Panel deslizable con barrita también en «por dónde viene tu bus»; en la ruta el panel recogido deja ver casi todo el mapa
 - ✅ Mapa de la ruta: con el mapa alejado solo puntos en las paradas; los chocobos salen al acercar
 
+### v1.1.3 ✅
+- ✅ Tu viaje sigue el bus de tu plan en el directo (el más cercano a su hora), no el primero de la línea que pase: se acabó el «ya» con 16 min de margen
+
 ### Fase 5 · Extras
 - ✅ (v1.0.0) **Escanear QR** de la parada (pestaña Paradas)
 - ✅ (v1.0.0) **Compartir llegada** por WhatsApp o cualquier app (detalle de la ruta)
