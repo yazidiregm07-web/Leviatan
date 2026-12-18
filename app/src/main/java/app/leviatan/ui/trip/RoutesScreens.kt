@@ -470,7 +470,8 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
 
     androidx.compose.material3.BottomSheetScaffold(
         scaffoldState = sheetState,
-        sheetPeekHeight = screenH * 0.42f,
+        // Recogido deja ver casi todo el mapa; se sube con la barrita para ver los pasos.
+        sheetPeekHeight = if (guiding) 230.dp else 150.dp,
         sheetShadowElevation = 8.dp,
         topBar = {
             TopAppBar(
@@ -488,7 +489,8 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                 item {
                     Text(durationText(journey.duration), fontSize = 34.sp, fontWeight = FontWeight.Black)
                     Text(
-                        "Sal a las ${clock(journey.depart)} y llegas a las ${clock(journey.arrive)}",
+                        if (guiding) "Plan: salida ${clock(journey.depart)} · llegada ${clock(journey.arrive)}"
+                        else "Sal a las ${clock(journey.depart)} y llegas a las ${clock(journey.arrive)}",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -577,7 +579,7 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                 compactStops = true,
                 locateButton = true,
                 locateAlignment = Alignment.TopEnd,
-                bottomInset = screenH * 0.42f,
+                bottomInset = if (guiding) 230.dp else 150.dp,
                 modifier = Modifier.fillMaxSize(),
             )
         }

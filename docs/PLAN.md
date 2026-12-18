@@ -134,6 +134,13 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ Buses que avanzan solos por el mapa entre lecturas: velocidad prevista con los metros y minutos del directo, afinada con lo que el bus se ha movido de verdad, sin pasar de la parada ni retroceder
 - ✅ «Sal a las» / «¡Sal ya!»: tiempo andando por las calles desde tu ubicación (1,2 m/s por las cuestas; +35 % si solo hay línea recta) y 1,5 min de margen
 
+### v1.1.2 · Viaje que sigue al bus ✅
+- ✅ Detecta que vas en el bus también si coges uno antes del previsto (te mueves en vehículo encima de su recorrido) y no lo pierde al pararse en cada parada
+- ✅ GPS sin mínimo de distancia, widget de Tu viaje cada 5 s: la barra y la parada avanzan al momento
+- ✅ Mismo cálculo en panel, notificación y widget; la cabecera muestra el plan («Plan: salida… · llegada…») para no confundir con «Sal a las»
+- ✅ Panel deslizable con barrita también en «por dónde viene tu bus»; en la ruta el panel recogido deja ver casi todo el mapa
+- ✅ Mapa de la ruta: con el mapa alejado solo puntos en las paradas; los chocobos salen al acercar
+
 ### Fase 5 · Extras
 - ✅ (v1.0.0) **Escanear QR** de la parada (pestaña Paradas)
 - ✅ (v1.0.0) **Compartir llegada** por WhatsApp o cualquier app (detalle de la ruta)

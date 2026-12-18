@@ -469,6 +469,17 @@ private fun addLayers(style: Style, accent: Int, surface: Int, onSurface: Int, l
             ),
         ).apply {
             if (compact) {
+                // Con el mapa alejado solo se ven los puntos (y las paradas destacadas); los chocobos
+                // aparecen al acercar, para no tapar el recorrido.
+                setProperties(
+                    PropertyFactory.iconOpacity(
+                        Expression.step(
+                            Expression.zoom(),
+                            Expression.switchCase(Expression.get("hl"), Expression.literal(1f), Expression.literal(0f)),
+                            Expression.stop(15, 1f),
+                        ),
+                    ),
+                )
                 // La pata (abajo a la izquierda del dibujo) toca la parada y el cuerpo queda arriba a la derecha.
                 setProperties(
                     PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM_LEFT),

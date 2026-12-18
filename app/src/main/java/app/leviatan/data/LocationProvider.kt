@@ -61,7 +61,7 @@ class LocationProvider(private val context: Context) {
             override fun onProviderEnabled(provider: String) = Unit
         }
         try {
-            manager.requestLocationUpdates(provider, intervalMs, 5f, listener, Looper.getMainLooper())
+            manager.requestLocationUpdates(provider, intervalMs, 0f, listener, Looper.getMainLooper())
         } catch (e: Exception) {
             close(e)
         }

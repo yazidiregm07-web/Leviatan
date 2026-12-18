@@ -20,6 +20,16 @@ class GuidanceTest {
         GuidanceEngine.compute(j, lat, lon, now, lineName = { "10" }, stopOf = ::stop)
 
     @Test
+    fun earlierBusDetectedByMotion() {
+        // 20 min antes del bus previsto, pero vas a 8 m/s encima de su recorrido, pasada la parada 1.
+        val g = GuidanceEngine.compute(j, stops[1].lat, stops[1].lon + 0.0005, 36_600 - 1200, lineName = { "10" }, stopOf = ::stop, speedMps = 8f)
+        assertEquals(GuidanceKind.ON_BUS, g.kind)
+        // Parado en un semáforo: sigue en el bus porque ya te habíamos visto subir.
+        val still = GuidanceEngine.compute(j, stops[1].lat, stops[1].lon + 0.0005, 36_600 - 1180, lineName = { "10" }, stopOf = ::stop, speedMps = 0f, boardedLeg = 1)
+        assertEquals(GuidanceKind.ON_BUS, still.kind)
+    }
+
+    @Test
     fun walkingToFirstStop() {
         val g = at(origin.lat, origin.lon, 36_000)
         assertEquals(GuidanceKind.WALK, g.kind)

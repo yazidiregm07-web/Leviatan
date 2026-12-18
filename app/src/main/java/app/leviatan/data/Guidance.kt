@@ -73,6 +73,10 @@ object GuidanceEngine {
         walkPaths: Map<WalkLeg, WalkPath> = emptyMap(),
         lineName: (String) -> String,
         stopOf: (String) -> Stop?,
+        /** Velocidad del GPS en m/s (si se sabe): a más de 3,5 m/s vas en vehículo. */
+        speedMps: Float? = null,
+        /** Tramo de bus en el que ya te detectamos subido (para no perderlo en cada parada). */
+        boardedLeg: Int? = null,
     ): Guidance {
         fun dist(p: TripPoint) = TransitRepository.distanceMeters(lat, lon, p.lat, p.lon).roundToInt()
         val total = (j.arrive - j.depart).coerceAtLeast(1)
@@ -91,7 +95,12 @@ object GuidanceEngine {
             val d = TransitRepository.distanceMeters(lat, lon, stops[nearest].lat, stops[nearest].lon)
             // Ya bajado en la última parada y pasado un rato: toca andar.
             if (nearest == stops.lastIndex && nowSec > leg.end + 90) continue
-            if (nowSec >= leg.start - 60 && d < 250 && nearest > 0) {
+            // Por horario (ya es la hora del bus) o porque te mueves en vehículo sobre su recorrido
+            // (por ejemplo, si has cogido uno antes del previsto).
+            val byTime = nowSec >= leg.start - 60 && d < 250
+            val byMotion = (speedMps ?: 0f) >= 3.5f && d < 120 && nowSec >= leg.start - 45 * 60
+            val byState = boardedLeg == j.legs.indexOf(leg) && d < 300
+            if ((byTime || byMotion || byState) && nearest > 0) {
                 val left = stops.size - 1 - nearest
                 val line = lineName(leg.routeId)
                 val idx = j.legs.indexOf(leg)

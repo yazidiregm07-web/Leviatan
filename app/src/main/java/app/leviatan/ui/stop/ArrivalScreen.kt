@@ -95,38 +95,13 @@ fun ArrivalScreen(stopId: String, line: String, headsign: String, dark: Boolean,
     }
 
     val color = lineColor(line)
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        LineBadge(line)
-                        Spacer(Modifier.width(10.dp))
-                        Text(headsign, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                    }
-                },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+    // Panel deslizable con barrita: abajo se ve el mapa, arriba el recorrido.
+    androidx.compose.material3.BottomSheetScaffold(
+        sheetPeekHeight = 170.dp,
+        sheetContent = {
             val t = track
-            TransitMap(
-                dark = dark,
-                stops = t?.nextStops ?: listOf(stop),
-                routes = listOfNotNull(
-                    t?.ahead?.takeIf { it.size >= 2 }?.let { RouteShape(it, t.color, dashed = true) },
-                    t?.approach?.takeIf { it.size >= 2 }?.let { RouteShape(it, t.color) },
-                ),
-                buses = movingBuses(listOfNotNull(t?.bus)),
-                highlightStopId = stop.id,
-                fitTo = fit,
-                showUserLocation = true,
-                stopLabelsMinZoom = 14f,
-                onStopClick = onStopClick,
-                modifier = Modifier.fillMaxWidth().weight(0.52f),
-            )
-            LazyColumn(Modifier.fillMaxWidth().weight(0.48f), contentPadding = PaddingValues(16.dp)) {
+            LazyColumn(Modifier.fillMaxWidth().height(screenH * 0.8f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 item {
                     val a = arrival
                     Text(
@@ -163,6 +138,38 @@ fun ArrivalScreen(stopId: String, line: String, headsign: String, dark: Boolean,
                     StopLine(s.name, s.number, first = i == 0, last = i == stops.lastIndex, color = color) { onStopClick(s.id) }
                 }
             }
+        },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LineBadge(line)
+                        Spacer(Modifier.width(10.dp))
+                        Text(headsign, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    }
+                },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+            val t = track
+            TransitMap(
+                dark = dark,
+                stops = t?.nextStops ?: listOf(stop),
+                routes = listOfNotNull(
+                    t?.ahead?.takeIf { it.size >= 2 }?.let { RouteShape(it, t.color, dashed = true) },
+                    t?.approach?.takeIf { it.size >= 2 }?.let { RouteShape(it, t.color) },
+                ),
+                buses = movingBuses(listOfNotNull(t?.bus)),
+                highlightStopId = stop.id,
+                fitTo = fit,
+                showUserLocation = true,
+                stopLabelsMinZoom = 14f,
+                onStopClick = onStopClick,
+                bottomInset = 170.dp,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }

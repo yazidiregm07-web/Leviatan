@@ -85,6 +85,8 @@ class TripService : Service() {
     private var waitingToLeave = false
     private var lastReroute = 0L
     private var lastWidget = 0L
+    private var lastSpeed: Float? = null
+    private var boardedLeg: Int? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -134,6 +136,7 @@ class TripService : Service() {
         }
         app.location.updates(3000).collect { loc ->
             val t = TripTracker.active.value ?: return@collect
+            lastSpeed = if (loc.hasSpeed()) loc.speed else null
             val g = recompute(loc.latitude, loc.longitude) ?: return@collect
             // Te has salido del camino a pie: se recalcula ese tramo desde donde estás.
             if (g.offRoute && System.currentTimeMillis() - lastReroute > 45_000) {
@@ -156,7 +159,7 @@ class TripService : Service() {
     }
 
     /** Calcula la indicación desde [lat]/[lon] con el directo más reciente y la guarda. */
-    private fun recompute(lat: Double, lon: Double): Guidance? {
+    private fun recompute(lat: Double, lon: Double, speed: Float? = lastSpeed): Guidance? {
         val app = LeviatanApp.instance
         val t = TripTracker.active.value ?: return null
         val now = LocalTime.now(TransitRepository.ZONE).toSecondOfDay()
@@ -164,7 +167,10 @@ class TripService : Service() {
             t.journey, lat, lon, now, t.walkPaths,
             lineName = { app.repo.lineOfRoute(it)?.shortName ?: it },
             stopOf = { app.repo.stop(it) },
+            speedMps = speed,
+            boardedLeg = boardedLeg,
         )
+        if (g.kind == GuidanceKind.ON_BUS || g.kind == GuidanceKind.ALIGHT_NEXT || g.kind == GuidanceKind.ALIGHT_NOW) boardedLeg = g.legIndex
         g = withLeaveTime(g, t, now)
         TripTracker.update { it.copy(guidance = g, lastLat = lat, lastLon = lon) }
         return g
@@ -301,7 +307,7 @@ class TripService : Service() {
         val t = TripTracker.active.value ?: return
         if (canNotify()) runCatching { NotificationManagerCompat.from(this).notify(NOTIF_TRIP, buildNotification(t)) }
         val now = System.currentTimeMillis()
-        if (now - lastWidget > 15_000) { lastWidget = now; Widgets.updateTrip(this) }
+        if (now - lastWidget > 5_000) { lastWidget = now; Widgets.updateTrip(this) }
     }
 
     /** Color del tema para la notificación (colorizada, como un panel del tema). */
