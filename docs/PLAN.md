@@ -113,6 +113,15 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ Transiciones entre pantallas (deslizar + fundido) y entre pestañas (fundido)
 - ✅ Tarjetas que aparecen suavemente, minutos de la parada que cambian como un marcador, panel de guía animado
 
+### v1.0.1 ✅
+- ✅ Widgets con el degradado del tema, borde de acento y el yin-yang de dragones como marca de agua
+- ✅ Widget Tu viaje con el mismo diseño que la notificación (línea, minutos, paradas en puntos, llegada)
+- ✅ "¡Sal ya!" suena y vibra (canal propio)
+
+### Pendiente (esperando material de Yaraiko)
+- Nueva animación de arranque según la referencia que mandará
+- Temas nuevos con las paletas que mandará
+
 ### Fase 5 · Extras
 - ✅ (v1.0.0) **Escanear QR** de la parada (pestaña Paradas)
 - ✅ (v1.0.0) **Compartir llegada** por WhatsApp o cualquier app (detalle de la ruta)

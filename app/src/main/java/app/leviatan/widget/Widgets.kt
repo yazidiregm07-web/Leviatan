@@ -20,6 +20,7 @@ import app.leviatan.data.TripPoint
 import app.leviatan.data.isMyLocation
 import app.leviatan.trip.TripService
 import app.leviatan.trip.TripTracker
+import app.leviatan.trip.TripViews
 import java.time.LocalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +88,31 @@ object Widgets {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    /** Fondo con el degradado del tema y color de acento para los números. */
+    private fun bgRes(): Int = when (LeviatanApp.instance.prefs.palette.value) {
+        app.leviatan.data.Palette.VAPORWAVE -> R.drawable.wbg_vaporwave
+        app.leviatan.data.Palette.PINHEIRO -> R.drawable.wbg_pinheiro
+        app.leviatan.data.Palette.AZULES -> R.drawable.wbg_azules
+        app.leviatan.data.Palette.ROJOS -> R.drawable.wbg_rojos
+        app.leviatan.data.Palette.BLANCO -> R.drawable.wbg_blanco
+        app.leviatan.data.Palette.NEGRO -> R.drawable.wbg_negro
+    }
+
+    private fun accent(): Int = when (LeviatanApp.instance.prefs.palette.value) {
+        app.leviatan.data.Palette.VAPORWAVE -> 0xFFFFB3D1
+        app.leviatan.data.Palette.PINHEIRO -> 0xFFB7E7CE
+        app.leviatan.data.Palette.AZULES -> 0xFFABD2FA
+        app.leviatan.data.Palette.ROJOS -> 0xFFFFCAD0
+        else -> 0xFFFFFFFF
+    }.toInt()
+
+    /** Aplica el estilo del tema (fondo, marca de agua del logo, acento) a un widget. */
+    private fun RemoteViews.themed(hasBig: Boolean = false): RemoteViews {
+        setImageViewResource(R.id.bg, bgRes())
+        if (hasBig) setTextColor(R.id.big, accent())
+        return this
+    }
+
     private fun minutesText(m: Int) = if (m <= 0) "llegando" else "$m min"
 
     // ------------------------------------------------------------------ parada
@@ -125,7 +151,7 @@ object Widgets {
             v.setTextViewText(R.id.subtitle, first?.let { "${it.headsign} · $sub" } ?: sub)
             v.setOnClickPendingIntent(R.id.root, open)
             v.setOnClickPendingIntent(R.id.refresh, refreshIntent(c, cls, id))
-            return v
+            return v.themed(hasBig = true)
         }
         val v = RemoteViews(c.packageName, R.layout.widget_stop)
         v.setTextViewText(R.id.title, "$name · $number")
@@ -142,13 +168,14 @@ object Widgets {
             }
             r.setTextViewText(R.id.head, a.headsign)
             r.setTextViewText(R.id.min, minutesText(a.minutes))
+            r.setTextColor(R.id.min, accent())
             v.addView(R.id.rows, r)
         }
         v.setViewVisibility(R.id.empty, if (shown.isEmpty()) View.VISIBLE else View.GONE)
         v.setTextViewText(R.id.empty, "No hay buses en camino ahora")
         v.setOnClickPendingIntent(R.id.root, open)
         v.setOnClickPendingIntent(R.id.refresh, refreshIntent(c, cls, id))
-        return v
+        return v.themed()
     }
 
     private fun luminance(color: Int): Double {
@@ -162,7 +189,7 @@ object Widgets {
         if (layout == R.layout.widget_big) v.setTextViewText(R.id.big, "")
         v.setTextViewText(R.id.subtitle, sub)
         v.setOnClickPendingIntent(R.id.root, click)
-        return v
+        return v.themed(hasBig = layout == R.layout.widget_big)
     }
 
     // ------------------------------------------------------------------ cerca de ti
@@ -221,13 +248,14 @@ object Widgets {
                     }
                     r.setTextViewText(R.id.head, s.name)
                     r.setTextViewText(R.id.min, a?.let { minutesText(it.minutes) } ?: "")
+                    r.setTextColor(R.id.min, accent())
                     r.setOnClickPendingIntent(R.id.head, openApp(c, { it.putExtra(EXTRA_OPEN_STOP, s.id) }, 500 + s.number))
                     v.addView(R.id.rows, r)
                 }
                 v.setViewVisibility(R.id.empty, View.GONE)
                 v.setOnClickPendingIntent(R.id.root, openApp(c, code = 8))
                 v.setOnClickPendingIntent(R.id.refresh, refreshIntent(c, FavoritesWidget::class.java, id))
-                mgr.updateAppWidget(id, v)
+                mgr.updateAppWidget(id, v.themed())
             } finally {
                 pending?.invoke()
             }
@@ -241,24 +269,25 @@ object Widgets {
         if (ids.isEmpty()) return
         val mgr = AppWidgetManager.getInstance(c)
         val t = TripTracker.active.value
-        val v = RemoteViews(c.packageName, R.layout.widget_big)
+        val v: RemoteViews
         if (t == null) {
+            v = RemoteViews(c.packageName, R.layout.widget_big)
             v.setTextViewText(R.id.title, "Tu viaje")
             v.setTextViewText(R.id.big, "Sin viaje en curso")
             v.setTextViewText(R.id.subtitle, "Busca una ruta y pulsa Empezar para seguirla aquí")
             v.setViewVisibility(R.id.progress, View.GONE)
+            v.setViewVisibility(R.id.refresh, View.GONE)
             v.setOnClickPendingIntent(R.id.root, openApp(c, code = 7))
+            v.themed(hasBig = true)
         } else {
-            val g = t.guidance
-            v.setTextViewText(R.id.title, "Tu viaje · llegas a las ${GuidanceEngine.clock(t.journey.arrive)}")
-            v.setTextViewText(R.id.big, g.title)
-            val live = if (t.nextBusLive != null && t.nextBusLine != null) " · ${t.nextBusLine} en ${minutesText(t.nextBusLive)}" else ""
-            v.setTextViewText(R.id.subtitle, g.detail + live)
-            v.setViewVisibility(R.id.progress, View.VISIBLE)
-            v.setProgressBar(R.id.progress, 100, (g.progress * 100).toInt(), false)
+            // Mismo diseño que la notificación: línea, minutos, paradas en puntos y llegada.
+            v = RemoteViews(c.packageName, R.layout.widget_trip_live)
+            v.setTextViewText(R.id.header, "Tu viaje · a ${t.journey.legs.last().to.name}")
+            TripViews.fill(c, v, t, big = true)
+            v.setTextColor(R.id.big, accent())
             v.setOnClickPendingIntent(R.id.root, TripService.openIntent(c))
+            v.themed()
         }
-        v.setViewVisibility(R.id.refresh, View.GONE)
         ids.forEach { mgr.updateAppWidget(it, v) }
     }
 
@@ -278,7 +307,7 @@ object Widgets {
         v0.setTextViewText(R.id.big, "Calculando…")
         v0.setOnClickPendingIntent(R.id.root, openApp(c, { it.putExtra(EXTRA_OPEN_ROUTE, trip.name) }, 100 + id))
         v0.setOnClickPendingIntent(R.id.refresh, refreshIntent(c, RouteWidget::class.java, id))
-        mgr.updateAppWidget(id, v0)
+        mgr.updateAppWidget(id, v0.themed(hasBig = true))
         scope.launch {
             try {
                 val v = RemoteViews(c.packageName, R.layout.widget_big)
@@ -306,7 +335,7 @@ object Widgets {
                         "Desde ${bus.from.name} · sal a las ${GuidanceEngine.clock(best.depart)} y llegas a las ${GuidanceEngine.clock(best.arrive)}",
                     )
                 }
-                mgr.updateAppWidget(id, v)
+                mgr.updateAppWidget(id, v.themed(hasBig = true))
             } finally {
                 pending?.invoke()
             }

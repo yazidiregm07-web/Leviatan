@@ -1,0 +1,19 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:src="@drawable/wbg_vaporwave" />
+    <ImageView android:id="@+id/deco" android:layout_width="130dp" android:layout_height="130dp"
+        android:layout_gravity="end|bottom" android:layout_marginEnd="-34dp" android:layout_marginBottom="-40dp"
+        android:alpha="0.18" android:src="@drawable/logo" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="14dp" android:gravity="center_vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:paddingBottom="8dp">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/logo"
+                android:layout_marginEnd="6dp" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/header" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="#CCFFFFFF" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+        <include layout="@layout/notif_trip_big" />
+    </LinearLayout>
+</FrameLayout>
