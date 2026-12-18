@@ -97,7 +97,10 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ La guía detecta mejor cuándo ya estás en la parada (espera) y cuándo has llegado
 - ✅ El planificador se rehace cuando llega un horario nuevo
 - ✅ Fuentes de datos completas en Ajustes
-- Ya estaban: "Programado" cuando falla el directo, invertir origen y destino, botón de mi ubicación en el mapa
+- ✅ (v0.9.1) El buscador de rutas recuerda el último origen y destino
+- ✅ (v0.9.1) Botón de mi ubicación en todos los mapas
+- ✅ (v0.9.1) Tocar un bus en el mapa abre su línea
+- Ya estaban: "Programado" cuando falla el directo e invertir origen y destino
 
 ### Siguiente: estética y fluidez (pedido 18/12, después de la prueba)
 - Transiciones suaves entre pantallas, animaciones y pulido visual general

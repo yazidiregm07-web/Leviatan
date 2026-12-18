@@ -8,6 +8,7 @@ import app.leviatan.data.Prefs
 import app.leviatan.data.TransitRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
 
 class LeviatanApp : Application() {
@@ -37,6 +38,11 @@ class LeviatanApp : Application() {
                 .toString().replace(Regex("[ \\t\\u00A0]+"), " ").replace(Regex("\\s*\\n\\s*"), "\n").trim()
         }
         val connectivity = getSystemService(android.net.ConnectivityManager::class.java)
+        // El buscador de rutas recuerda el último origen y destino.
+        prefs.lastTrip()?.let { (o, d) -> trip.update { it.copy(origin = o, destination = d) } }
+        appScope.launch {
+            trip.request.collect { r -> prefs.saveLastTrip(r.origin, r.destination) }
+        }
         repo = TransitRepository(GtfsStore(this), LiveApi(), prefs, appScope) {
             connectivity?.isActiveNetworkMetered ?: false
         }

@@ -84,6 +84,7 @@ fun PlaceScreen(which: String, dark: Boolean, onBack: () -> Unit, onStopClick: (
             ) {
                 item {
                     TransitMap(
+                locateButton = true,
                         dark = dark,
                         stops = stops.map { it.first },
                         places = listOf(MapPlace(place.lat, place.lon, title)),

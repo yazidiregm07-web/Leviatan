@@ -357,6 +357,7 @@ private fun LineMap(info: LineInfo, dir: Int, stops: List<Stop>, dark: Boolean, 
     }
     Box(Modifier.fillMaxSize()) {
         app.leviatan.ui.map.TransitMap(
+                locateButton = true,
             dark = dark,
             stops = stops,
             routes = listOfNotNull(shape),

@@ -83,6 +83,8 @@ fun MapScreen(dark: Boolean, onStopClick: (String) -> Unit, onLineClick: (String
 
     Box(Modifier.fillMaxSize()) {
         TransitMap(
+            locateButton = false,
+            onBusClick = { l -> LeviatanApp.instance.repo.line(l)?.id?.let(onLineClick) },
             dark = dark,
             stops = stops,
             highlightStopId = selectedId,

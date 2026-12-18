@@ -23,6 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.material.icons.filled.MyLocation
+import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -99,10 +104,15 @@ fun TransitMap(
     /** Chocobos más pequeños y apartados de la línea, con la pata en la parada (mapa de la ruta y guía). */
     compactStops: Boolean = false,
     onStopClick: (String) -> Unit = {},
+    /** Tocar un bus del mapa: recibe el número de línea. */
+    onBusClick: ((String) -> Unit)? = null,
+    /** Botón de "mi ubicación" sobre el mapa (por defecto, si se muestra tu ubicación). */
+    locateButton: Boolean = showUserLocation,
     onMapReady: (MapLibreMap) -> Unit = {},
 ) {
     val context = LocalContext.current
     val currentOnClick by rememberUpdatedState(onStopClick)
+    val currentOnBus by rememberUpdatedState(onBusClick)
     val currentOnReady by rememberUpdatedState(onMapReady)
 
     val primary = MaterialTheme.colorScheme.primary.toArgb()
@@ -164,6 +174,8 @@ fun TransitMap(
                 m.addOnMapClickListener { latLng ->
                     val pt = m.projection.toScreenLocation(latLng)
                     val box = RectF(pt.x - 28, pt.y - 28, pt.x + 28, pt.y + 28)
+                    val bus = currentOnBus?.let { m.queryRenderedFeatures(box, LYR_BUSES, LYR_BUS_LABELS).firstOrNull()?.getStringProperty("line") }
+                    if (bus != null) { currentOnBus?.invoke(bus); return@addOnMapClickListener true }
                     val id = m.queryRenderedFeatures(box, LYR_STOPS, LYR_STOP_DOTS).firstOrNull()?.getStringProperty("id")
                     if (id != null) { currentOnClick(id); true } else false
                 }
@@ -260,7 +272,28 @@ fun TransitMap(
         }
     }
 
-    AndroidView(factory = { mapView }, modifier = modifier)
+    androidx.compose.foundation.layout.Box(modifier) {
+        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+        if (locateButton) {
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            androidx.compose.material3.SmallFloatingActionButton(
+                onClick = {
+                    val m = map ?: return@SmallFloatingActionButton
+                    scope.launch {
+                        val loc = LeviatanApp.instance.location.current(6000) ?: return@launch
+                        m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), 16.0))
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(12.dp),
+            ) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.Filled.MyLocation, "Mi ubicación",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
 }
 
 private fun mix(a: Int, b: Int, t: Float): Int {

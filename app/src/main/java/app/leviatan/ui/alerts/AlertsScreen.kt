@@ -178,6 +178,7 @@ private fun TrafficList(list: List<TrafficAlert>, dark: Boolean) {
     Column {
         Box(Modifier.fillMaxWidth().height(240.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
             TransitMap(
+                locateButton = true,
                 dark = dark,
                 stops = emptyList(),
                 places = list.map { MapPlace(it.lat, it.lon, it.title, err) },

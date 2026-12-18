@@ -153,6 +153,17 @@ class Prefs(context: Context) {
         _trips.value = list
     }
 
+    /** Último origen y destino del buscador de rutas. */
+    fun lastTrip(): Pair<Place, Place?>? {
+        val o = sp.getString("last_origin", null)?.let { Place.decode(it) } ?: return null
+        val d = sp.getString("last_dest", null)?.let { Place.decode(it) }
+        return o to d
+    }
+
+    fun saveLastTrip(origin: Place, destination: Place?) {
+        sp.edit().putString("last_origin", origin.encode()).putString("last_dest", destination?.encode()).apply()
+    }
+
     fun saveTrip(t: SavedTrip) = writeTrips(_trips.value.filter { it.name != t.name } + t)
 
     fun removeTrip(t: SavedTrip) = writeTrips(_trips.value.filter { it != t })
