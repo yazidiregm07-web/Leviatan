@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.LeviatanApp
+import androidx.compose.foundation.layout.height
+import app.leviatan.trip.TripTracker
 import app.leviatan.data.TransitRepository
 import app.leviatan.data.SavedTrip
 import app.leviatan.data.isMyLocation
@@ -62,12 +64,13 @@ import java.time.LocalTime
 
 /** Pestaña Ir a: lo que más usas, de un vistazo. */
 @Composable
-fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPlace: (String) -> Unit, onSearch: () -> Unit, onOpenAlerts: () -> Unit = {}) {
+fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPlace: (String) -> Unit, onSearch: () -> Unit, onOpenAlerts: () -> Unit = {}, onOpenTrip: () -> Unit = {}) {
     val app = LeviatanApp.instance
     val all by app.repo.stops.collectAsStateWithLifecycle()
     val favorites by app.prefs.favorites.collectAsStateWithLifecycle()
     val trips by app.prefs.trips.collectAsStateWithLifecycle()
     val alerts by app.alerts.state.collectAsStateWithLifecycle()
+    val activeTrip by TripTracker.active.collectAsStateWithLifecycle()
     val favStops = remember(favorites, all) { favorites.mapNotNull { app.repo.stop(it) } }
     val nearby = rememberNearby(3)
     val closest = nearby.stops?.firstOrNull()
@@ -97,6 +100,24 @@ fun HomeScreen(onStopClick: (String) -> Unit, onOpenStops: () -> Unit, onOpenPla
             }
         }
 
+        activeTrip?.let { t ->
+            item {
+                Surface(
+                    onClick = onOpenTrip,
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Tu viaje en curso", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(t.guidance.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        if (t.guidance.detail.isNotEmpty()) Text(t.guidance.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Spacer(Modifier.height(8.dp))
+                        androidx.compose.material3.LinearProgressIndicator(progress = { t.guidance.progress }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
         item { TripSearchCard(onSearch = onSearch, onOpenPlace = onOpenPlace, onNearby = onOpenStops) }
         if (alerts.transport.isNotEmpty() || alerts.traffic.isNotEmpty()) item {
             val n = alerts.transport.size

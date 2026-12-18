@@ -1,5 +1,13 @@
 package app.leviatan
 
+import android.content.Intent
+import app.leviatan.data.TimeMode
+import app.leviatan.data.myLocationPlace
+import app.leviatan.trip.TripService
+import app.leviatan.trip.TripTracker
+import app.leviatan.ui.widgets.WidgetsScreen
+import app.leviatan.widget.Widgets
+
 import app.leviatan.ui.alerts.AlertsBanner
 import app.leviatan.ui.alerts.AlertsScreen
 import app.leviatan.ui.alerts.alertsText
@@ -20,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.NearMe
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -75,9 +84,25 @@ import app.leviatan.ui.stop.ArrivalScreen
 import app.leviatan.ui.theme.LeviatanTheme
 import app.leviatan.ui.theme.isDark
 
+/** Lo que hay que abrir al llegar desde la notificación, un widget o un acceso directo. */
+internal val pendingOpen = kotlinx.coroutines.flow.MutableStateFlow<Intent?>(null)
+
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        pendingOpen.value = intent
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Al salir de la app, los widgets se ponen al día con lo último.
+        Widgets.updateAll(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) pendingOpen.value = intent
+        TripService.ensureChannels(this)
         val app = application as LeviatanApp
         setContent {
             val mode by app.prefs.theme.collectAsStateWithLifecycle()
@@ -101,6 +126,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
     MAP("map", "Mapa", Icons.Filled.Map),
     STOPS("stops", "Paradas", Icons.Filled.Search),
     LINES("lines", "Líneas", Icons.Filled.DirectionsBus),
+    WIDGETS("widgets", "Widgets", Icons.Filled.Widgets),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,6 +145,13 @@ private fun LeviatanRoot(dark: Boolean) {
     }
 
     val openStop: (String) -> Unit = { id -> nav.navigate("stop/$id") }
+    // Notificación del viaje, widgets y accesos directos.
+    val toOpen by pendingOpen.collectAsStateWithLifecycle()
+    LaunchedEffect(toOpen) {
+        val i = toOpen ?: return@LaunchedEffect
+        pendingOpen.value = null
+        handleOpen(i, nav)
+    }
     // Avisos de Vitrasa y cortes de tráfico: se refrescan al abrir la app (como mucho cada 20 min).
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
@@ -167,10 +200,11 @@ private fun LeviatanRoot(dark: Boolean) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.weight(1f)) {
-                composable(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }, onOpenPlace = { nav.navigate("place/$it") }, onSearch = { nav.navigate("routes") }, onOpenAlerts = { nav.navigate("alerts?line=") }) }
+                composable(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }, onOpenPlace = { nav.navigate("place/$it") }, onSearch = { nav.navigate("routes") }, onOpenAlerts = { nav.navigate("alerts?line=") }, onOpenTrip = { nav.navigate("route/-1") }) }
                 composable(Tab.MAP.route) { MapScreen(dark = dark, onStopClick = openStop, onLineClick = openLine) }
                 composable(Tab.STOPS.route) { StopsScreen(openStop) }
                 composable(Tab.LINES.route) { LinesScreen(openLine) }
+                composable(Tab.WIDGETS.route) { WidgetsScreen() }
                 composable("routes") { RoutesScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate("route/$it") }) }
                 composable("route/{i}") { entry ->
                     RouteDetailScreen(entry.arguments?.getString("i")?.toIntOrNull() ?: 0, dark = dark, onBack = { nav.popBackStack() }, onStopClick = openStop)
@@ -206,6 +240,39 @@ private fun LeviatanRoot(dark: Boolean) {
                         onOpenAlerts = { l -> nav.navigate("alerts?line=${android.net.Uri.encode(l)}") },
                     )
                 }
+            }
+        }
+    }
+}
+
+private suspend fun handleOpen(i: Intent, nav: NavHostController) {
+    val app = LeviatanApp.instance
+    when {
+        i.getBooleanExtra(TripService.EXTRA_OPEN_TRIP, false) -> {
+            if (TripTracker.active.value != null) nav.navigate("route/-1")
+        }
+        i.getStringExtra(Widgets.EXTRA_OPEN_STOP) != null ->
+            nav.navigate("stop/${i.getStringExtra(Widgets.EXTRA_OPEN_STOP)}")
+        i.getStringExtra(Widgets.EXTRA_OPEN_ROUTE) != null -> {
+            val t = app.prefs.trips.value.firstOrNull { it.name == i.getStringExtra(Widgets.EXTRA_OPEN_ROUTE) }
+            if (t != null) {
+                app.trip.update { it.copy(origin = t.origin, destination = t.destination, mode = TimeMode.NOW) }
+                nav.navigate("routes")
+            }
+        }
+        i.data?.scheme == "leviatan" -> when (i.data?.host) {
+            "casa", "trabajo" -> {
+                val place = if (i.data?.host == "casa") app.prefs.home.value else app.prefs.work.value
+                if (place == null) nav.navigate("place/${if (i.data?.host == "casa") "home" else "work"}")
+                else {
+                    app.trip.update { it.copy(origin = myLocationPlace(), destination = place, mode = TimeMode.NOW) }
+                    nav.navigate("routes")
+                }
+            }
+            "cercana" -> {
+                val loc = app.location.current(6000)
+                val near = loc?.let { app.repo.nearby(it.latitude, it.longitude, 1).firstOrNull()?.first }
+                if (near != null) nav.navigate("stop/${near.id}") else nav.switchTab("stops")
             }
         }
     }

@@ -32,6 +32,8 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.Work
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -164,7 +166,30 @@ fun SettingsScreen(onBack: () -> Unit) {
                 selected = alert,
                 onSelect = app.prefs::setAlertMinutes,
             )
-            Hint("Margen con el que te avisaremos antes de que pase tu bus, contando lo que tienes que andar. Se usará con «Voy a hacerla» cuando lleguen los avisos.")
+            Hint("Durante Tu viaje te avisamos cuando tu bus esté a este margen, con «¡Sal ya!» si vas justo andando y con «Bájate en la próxima».")
+            Group {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                SettingRow(
+                    Icons.Outlined.Notifications, "Notificaciones del viaje",
+                    "Tu viaje en la pantalla de bloqueo y avisos con vibración",
+                    onClick = {
+                        ctx.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName),
+                        )
+                    },
+                )
+                GroupDivider()
+                SettingRow(
+                    Icons.Outlined.BatteryChargingFull, "Ahorro de batería",
+                    "Si tu móvil corta el viaje en segundo plano, quita a Leviatan de la optimización de batería",
+                    onClick = {
+                        runCatching {
+                            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                        }
+                    },
+                )
+            }
 
             SectionHeader("Tus datos")
             Group {
@@ -234,6 +259,12 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Source("Horarios, paradas y líneas", "Concello de Vigo · datos abiertos · ODC-BY")
                 GroupDivider()
                 Source("Tiempos de llegada en directo", "Concello de Vigo (datos.vigo.org)")
+                GroupDivider()
+                Source("Avisos de transporte y cortes de tráfico", "Concello de Vigo (datos.vigo.org)")
+                GroupDivider()
+                Source("Direcciones y portales", "CartoCiudad (IGN) y Photon · OpenStreetMap")
+                GroupDivider()
+                Source("Rutas a pie", "OSRM · routing.openstreetmap.de")
                 GroupDivider()
                 Source("Mapa y calles", "© colaboradores de OpenStreetMap · ODbL · teselas de OpenFreeMap")
             }

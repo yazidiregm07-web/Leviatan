@@ -1,0 +1,17 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="casa" android:enabled="true" android:icon="@drawable/ic_sc_home"
+        android:shortcutShortLabel="@string/sc_home" android:shortcutLongLabel="@string/sc_home_long">
+        <intent android:action="android.intent.action.VIEW" android:data="leviatan://casa"
+            android:targetPackage="app.leviatan" android:targetClass="app.leviatan.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="trabajo" android:enabled="true" android:icon="@drawable/ic_sc_work"
+        android:shortcutShortLabel="@string/sc_work" android:shortcutLongLabel="@string/sc_work_long">
+        <intent android:action="android.intent.action.VIEW" android:data="leviatan://trabajo"
+            android:targetPackage="app.leviatan" android:targetClass="app.leviatan.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="cercana" android:enabled="true" android:icon="@drawable/ic_sc_near"
+        android:shortcutShortLabel="@string/sc_near" android:shortcutLongLabel="@string/sc_near_long">
+        <intent android:action="android.intent.action.VIEW" android:data="leviatan://cercana"
+            android:targetPackage="app.leviatan" android:targetClass="app.leviatan.MainActivity" />
+    </shortcut>
+</shortcuts>

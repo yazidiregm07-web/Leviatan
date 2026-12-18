@@ -71,6 +71,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.LeviatanApp
+import app.leviatan.data.Guidance
+import app.leviatan.data.GuidanceKind
+import app.leviatan.trip.ActiveTrip
+import app.leviatan.trip.TripTracker
 import app.leviatan.ui.alerts.TrafficAlertCard
 import app.leviatan.ui.alerts.TransitAlertCard
 import app.leviatan.data.BusLeg
@@ -387,7 +391,9 @@ private fun LiveTag(minutes: Int) {
 fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick: (String) -> Unit) {
     val app = LeviatanApp.instance
     val context = LocalContext.current
-    val journey = app.trip.results.getOrNull(index)
+    val active by TripTracker.active.collectAsStateWithLifecycle()
+    // index < 0: el viaje en curso (desde la notificación o el widget).
+    val journey = remember(index) { if (index < 0) TripTracker.active.value?.journey else app.trip.results.getOrNull(index) }
     val req by app.trip.request.collectAsStateWithLifecycle()
     if (journey == null) { LaunchedEffect(Unit) { onBack() }; return }
 
@@ -423,7 +429,14 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
     val boardStops = remember(journey) { journey.buses.mapNotNull { b -> b.from.stopId?.let { app.repo.stop(it) } }.distinct() }
     val isToday = app.trip.resultsDate == TransitRepository.today()
     val live = if (isToday) rememberLive(boardStops, 30_000) else null
-    var guiding by remember { mutableStateOf(false) }
+    val guiding = active?.journey == journey
+    LaunchedEffect(active?.walkPaths) { active?.walkPaths?.let { if (guiding && it.isNotEmpty()) walkPaths = walkPaths + it } }
+    val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) { granted ->
+        if (app.location.hasPermission()) TripTracker.start(context, journey, walkPaths)
+        else Toast.makeText(context, "Activa la ubicación para seguir el viaje", Toast.LENGTH_SHORT).show()
+    }
     val firstBus = journey.buses.firstOrNull()
     val catch = liveCatch(journey, live)
     // Tamaño del mapa: 0 pequeño, 1 mediano, 2 grande, 3 pantalla completa.
@@ -473,7 +486,7 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp),
                 )
             }
-            if (guiding) GuidanceBanner(journey, walkPaths) { guiding = false }
+            if (guiding) GuidanceBanner(active) { TripTracker.stop(context) }
             if (mapSize < 3) LazyColumn(
                 Modifier.fillMaxWidth().weight(1f - mapWeight),
                 contentPadding = PaddingValues(16.dp),
@@ -490,8 +503,12 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 12.dp)) {
                         if (!guiding && isToday) Button(onClick = {
-                            if (app.location.hasPermission()) guiding = true
-                            else Toast.makeText(context, "Activa la ubicación para seguir el viaje", Toast.LENGTH_SHORT).show()
+                            val perms = buildList {
+                                add(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                                add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                                if (android.os.Build.VERSION.SDK_INT >= 33) add(android.Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            permLauncher.launch(perms.toTypedArray())
                         }) {
                             Icon(Icons.Filled.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Empezar")
                         }
@@ -682,83 +699,31 @@ private fun BusStep(leg: BusLeg, liveMin: Int?, onStopClick: (String) -> Unit, c
 }
 
 /**
- * Guía paso a paso con el GPS (mientras la pantalla está abierta):
- * qué toca ahora, cuánto falta andando y cuántas paradas quedan para bajarte.
+ * Guía del viaje en curso (la calcula el servicio en segundo plano, también con la app cerrada):
+ * qué toca ahora, cuánto falta andando, el bus en directo y cuántas paradas quedan para bajarte.
  */
 @Composable
-private fun GuidanceBanner(journey: Journey, walkPaths: Map<WalkLeg, WalkPath>, onStop: () -> Unit) {
-    val app = LeviatanApp.instance
-    var text by remember { mutableStateOf("Buscando tu ubicación…") }
-    var sub by remember { mutableStateOf("") }
-    LaunchedEffect(journey) {
-        app.location.updates().collect { loc ->
-            val g = guidanceFor(journey, loc.latitude, loc.longitude, LocalTime.now(TransitRepository.ZONE).toSecondOfDay(), walkPaths)
-            text = g.first; sub = g.second
-        }
-    }
+private fun GuidanceBanner(active: ActiveTrip?, onStop: () -> Unit) {
+    val g = active?.guidance ?: Guidance.LOCATING
     Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Navigation, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-            androidx.compose.material3.TextButton(onClick = onStop) { Text("Parar") }
-        }
-    }
-}
-
-/** Qué toca hacer ahora según dónde estás. Devuelve (título, detalle). */
-fun guidanceFor(j: Journey, lat: Double, lon: Double, nowSec: Int, walkPaths: Map<WalkLeg, WalkPath> = emptyMap()): Pair<String, String> {
-    fun dist(p: TripPoint) = TransitRepository.distanceMeters(lat, lon, p.lat, p.lon).roundToInt()
-    // ¿Vas en un bus? Si estás cerca de su recorrido después de subir.
-    for (leg in j.buses.asReversed()) {
-        val stops = leg.stopIds.mapNotNull { LeviatanApp.instance.repo.stop(it) }
-        if (stops.size < 2) continue
-        val nearest = stops.indices.minBy { TransitRepository.distanceMeters(lat, lon, stops[it].lat, stops[it].lon) }
-        val d = TransitRepository.distanceMeters(lat, lon, stops[nearest].lat, stops[nearest].lon)
-        if (nowSec >= leg.start - 60 && d < 250 && nearest > 0) {
-            val left = stops.size - 1 - nearest
-            val line = shortLine(leg.routeId)
-            return when {
-                left <= 0 -> "Bájate aquí: ${leg.to.name}" to "Línea $line"
-                left == 1 -> "Bájate en la próxima" to "${leg.to.name} · línea $line"
-                else -> "Quedan $left paradas" to "Bájate en ${leg.to.name} hacia las ${clock(leg.end)}"
-            }
-        }
-    }
-    // Si no, el siguiente paso pendiente.
-    val next = j.legs.firstOrNull { it.end > nowSec - 60 } ?: j.legs.last()
-    return when (next) {
-        is WalkLeg -> {
-            val d = dist(next.to)
-            // Indicación de calle: la siguiente maniobra por delante de ti.
-            val path = next.path ?: walkPaths[next]
-            if (path != null && path.steps.size > 1 && path.points.size >= 2 && d >= 30) {
-                // Tu posición pegada al camino: se mide todo a lo largo de las calles.
-                val line = app.leviatan.data.Polyline(path.points)
-                val me = line.locate(lat, lon)
-                val left = (line.length - me).roundToInt()
-                val st = path.steps.drop(1).firstOrNull { line.locateAfter(it.lat, it.lon, 0.0) > me + 8 }
-                if (st != null) {
-                    val toStep = (line.locate(st.lat, st.lon) - me).roundToInt().coerceAtLeast(0)
-                    return (if (toStep < 15) st.text else "En ${meters(toStep)}, ${st.text.replaceFirstChar { it.lowercase() }}") to
-                        "Hasta ${next.to.name}: ${meters(left)}"
+        Column {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Navigation, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(g.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    if (g.detail.isNotEmpty()) Text(g.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    if (active?.nextBusLive != null && active.nextBusLine != null && g.kind in setOf(GuidanceKind.WALK, GuidanceKind.WAIT)) {
+                        Spacer(Modifier.height(4.dp))
+                        LiveTag(active.nextBusLive)
+                    }
                 }
+                androidx.compose.material3.TextButton(onClick = onStop) { Text("Terminar") }
             }
-            if (next === j.legs.last()) (if (d < 40) "Has llegado" to next.to.name else "Camina hasta ${next.to.name}" to "${meters(d)} · llegas hacia las ${clock(next.end)}")
-            else {
-                val bus = j.legs.getOrNull(j.legs.indexOf(next) + 1) as? BusLeg
-                val wait = bus?.let { ((it.start - nowSec) / 60).coerceAtLeast(0) }
-                "Camina hasta ${next.to.name}" to "${meters(d)}" + (bus?.let { " · el ${shortLine(it.routeId)} sale en $wait min" } ?: "")
-            }
-        }
-        is BusLeg -> {
-            val d = dist(next.from)
-            val wait = ((next.start - nowSec) / 60).coerceAtLeast(0)
-            if (d < 60) "Espera el ${shortLine(next.routeId)}" to "Sale a las ${clock(next.start)} (en $wait min) · dirección ${next.headsign}"
-            else "Ve a ${next.from.name}" to "${meters(d)} · el ${shortLine(next.routeId)} sale a las ${clock(next.start)}"
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { g.progress },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
