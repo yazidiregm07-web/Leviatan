@@ -76,7 +76,7 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ (v0.6.0) Si Vitrasa publica el horario sin el día de hoy, se usa el de un día equivalente (con aviso)
 - ✅ (v0.6.0) En la parada, tocar un bus abre por dónde viene (mapa), cuándo llega y su recorrido desde tu parada
 
-### Pendientes (apuntado 17/12, esperando capturas de Yaraiko)
+### Pendientes (apuntado 17/12)
 - Detalle de ruta / navegación: el mapa sale pequeño; poder agrandarlo o achicarlo (p. ej. arrastrando el borde o a pantalla completa)
 - Inicio: dos filas de chips con Casa/Trabajo repetidos ("Casa" y "Guardar Casa"/"Guardar Trabajo"): dejar una sola fila
 - Optimizar la app en general para que vaya más fluida
