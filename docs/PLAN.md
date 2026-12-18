@@ -108,15 +108,19 @@ Los widgets de la fase 4 seguirán el tema elegido.
 - ✅ Detalle de la ruta: mapa a pantalla completa con panel deslizable (barrita para subir y bajar); fuera los botones + y −
 - ✅ Widgets nuevos: Cerca de ti y Tus paradas
 
-### Siguiente: estética y fluidez (pedido 18/12, después de la prueba)
-- Transiciones suaves entre pantallas, animaciones y pulido visual general
+### v1.0.0 · Estética y fluidez ✅
+- ✅ Animación de arranque con el yin-yang de dragones (gira, ondas de luz, chispas y LEVIATAN letra a letra) cada vez que abres la app desde cero; se salta tocando
+- ✅ Transiciones entre pantallas (deslizar + fundido) y entre pestañas (fundido)
+- ✅ Tarjetas que aparecen suavemente, minutos de la parada que cambian como un marcador, panel de guía animado
 
 ### Fase 5 · Extras
-- **Escanear QR** de la parada
-- **Interurbanos** de la Xunta (Cangas, Moaña, Redondela, Baiona…), solo horarios
-- **Saldo de la tarjeta de Vitrasa** (como en +qbus Galicia), si hay forma de consultarlo
-- Rutas que tienen en cuenta la lluvia, compartir llegada por WhatsApp y Street View de la parada
-- **Idioma:** Galego, Castellano o Como el móvil
+- ✅ (v1.0.0) **Escanear QR** de la parada (pestaña Paradas)
+- ✅ (v1.0.0) **Compartir llegada** por WhatsApp o cualquier app (detalle de la ruta)
+- ✅ (v1.0.0) **Rutas con lluvia:** si llueve en Vigo (Open-Meteo), primero las de menos andar
+- **Interurbanos** de la Xunta: pendiente de encontrar una fuente de datos que la app pueda leer
+- **Saldo de la tarjeta de Vitrasa:** no hay forma pública de consultarlo
+- **Idioma gallego:** pendiente (hay que sacar todos los textos de la app a traducciones)
+- Street View: descartado (es de Google)
 
 ## Fuera por ahora
 - Búsqueda con IA

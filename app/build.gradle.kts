@@ -13,8 +13,8 @@ android {
         applicationId = "app.leviatan"
         minSdk = 26
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.9.2"
+        versionCode = 14
+        versionName = "1.0.0"
 
         ndk {
             // Solo móviles reales (ARM): el APK pesa la mitad.
@@ -70,6 +70,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.maplibre.android)
+    implementation(libs.zxing.embedded)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)

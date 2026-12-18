@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.LeviatanApp
+import app.leviatan.ui.components.appear
 import androidx.compose.foundation.layout.height
 import app.leviatan.trip.TripTracker
 import app.leviatan.data.TransitRepository
@@ -187,7 +188,7 @@ private fun TripRow(t: SavedTrip, onClick: () -> Unit, onRemove: () -> Unit) {
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().appear(),
     ) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Route, null, tint = MaterialTheme.colorScheme.primary)

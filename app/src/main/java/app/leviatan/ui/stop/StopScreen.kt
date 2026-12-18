@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.leviatan.LeviatanApp
+import androidx.compose.animation.togetherWith
 import app.leviatan.data.TransitRepository
 import app.leviatan.ui.components.TimetableGrid
 import app.leviatan.ui.components.dayLabel
@@ -351,14 +352,24 @@ private fun HeroArrival(a: LiveArrival, fetchedAt: Long, now: Long) {
             Spacer(Modifier.height(12.dp))
             LiveTag()
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    if (a.minutes == 0 || left == 0L) "Llegando" else "${(left + 59) / 60}",
-                    fontSize = if (a.minutes == 0 || left == 0L) 56.sp else 84.sp,
-                    fontWeight = FontWeight.Black,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    lineHeight = 84.sp,
-                )
+                // El número cambia deslizando hacia arriba (como un marcador).
+                androidx.compose.animation.AnimatedContent(
+                    targetState = if (a.minutes == 0 || left == 0L) "Llegando" else "${(left + 59) / 60}",
+                    transitionSpec = {
+                        (androidx.compose.animation.slideInVertically { it / 2 } + androidx.compose.animation.fadeIn()) togetherWith
+                            (androidx.compose.animation.slideOutVertically { -it / 2 } + androidx.compose.animation.fadeOut())
+                    },
+                    label = "minutos",
+                ) { txt ->
+                    Text(
+                        txt,
+                        fontSize = if (txt == "Llegando") 56.sp else 84.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        lineHeight = 84.sp,
+                    )
+                }
                 if (a.minutes > 0 && left > 0) {
                     Spacer(Modifier.width(8.dp))
                     Text(

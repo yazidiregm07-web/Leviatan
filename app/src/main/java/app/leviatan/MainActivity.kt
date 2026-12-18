@@ -1,6 +1,17 @@
 package app.leviatan
 
 import android.content.Intent
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import app.leviatan.ui.splash.LeviatanSplash
+import app.leviatan.ui.splash.SplashState
 import app.leviatan.data.TimeMode
 import app.leviatan.data.myLocationPlace
 import app.leviatan.trip.TripService
@@ -114,7 +125,12 @@ class MainActivity : ComponentActivity() {
             )
             LeviatanTheme(palette = palette, dark = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    LeviatanRoot(dark)
+                    // Animación de arranque: cada vez que la app se abre desde cero (no al volver del segundo plano).
+                    var showSplash by remember { mutableStateOf(!SplashState.shown) }
+                    Box(Modifier.fillMaxSize()) {
+                        LeviatanRoot(dark)
+                        if (showSplash) LeviatanSplash { SplashState.shown = true; showSplash = false }
+                    }
                 }
             }
         }
@@ -199,7 +215,24 @@ private fun LeviatanRoot(dark: Boolean) {
             AnimatedVisibility(status.updating) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            NavHost(nav, startDestination = Tab.HOME.route, modifier = Modifier.weight(1f)) {
+            NavHost(
+                nav, startDestination = Tab.HOME.route, modifier = Modifier.weight(1f),
+                // Transiciones cortas y limpias: deslizar un poco + fundido.
+                enterTransition = {
+                    if (isTabSwitch()) fadeIn(tween(220, delayMillis = 60))
+                    else slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 6 } + fadeIn(tween(220))
+                },
+                exitTransition = {
+                    if (isTabSwitch()) fadeOut(tween(120))
+                    else slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 10 } + fadeOut(tween(200))
+                },
+                popEnterTransition = {
+                    slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { -it / 10 } + fadeIn(tween(220))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 6 } + fadeOut(tween(180))
+                },
+            ) {
                 composable(Tab.HOME.route) { HomeScreen(openStop, onOpenStops = { nav.switchTab(Tab.STOPS.route) }, onOpenPlace = { nav.navigate("place/$it") }, onSearch = { nav.navigate("routes") }, onOpenAlerts = { nav.navigate("alerts?line=") }, onOpenTrip = { nav.navigate("route/-1") }) }
                 composable(Tab.MAP.route) { MapScreen(dark = dark, onStopClick = openStop, onLineClick = openLine) }
                 composable(Tab.STOPS.route) { StopsScreen(openStop) }
@@ -277,6 +310,11 @@ private suspend fun handleOpen(i: Intent, nav: NavHostController) {
         }
     }
 }
+
+private val TAB_ROUTES = setOf("home", "map", "stops", "lines", "widgets")
+
+private fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.isTabSwitch(): Boolean =
+    initialState.destination.route in TAB_ROUTES && targetState.destination.route in TAB_ROUTES
 
 private fun NavHostController.switchTab(route: String) {
     navigate(route) {

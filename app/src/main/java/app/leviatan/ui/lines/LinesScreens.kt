@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import app.leviatan.LeviatanApp
+import app.leviatan.ui.components.appear
 import app.leviatan.data.LineInfo
 import app.leviatan.data.Stop
 import app.leviatan.data.TransitRepository
@@ -116,7 +117,7 @@ fun LinesScreen(onLineClick: (String) -> Unit) {
 @Composable
 private fun LineCard(li: LineInfo, onClick: () -> Unit) {
     Card(
-        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        Modifier.fillMaxWidth().appear().clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {

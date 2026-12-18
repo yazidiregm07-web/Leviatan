@@ -52,6 +52,7 @@ import app.leviatan.LeviatanApp
 import app.leviatan.data.TrafficAlert
 import app.leviatan.data.TransitAlert
 import app.leviatan.ui.components.EmptyState
+import app.leviatan.ui.components.appear
 import app.leviatan.ui.components.LineBadge
 import app.leviatan.ui.components.SectionHeader
 import app.leviatan.ui.map.MapPlace
@@ -139,7 +140,7 @@ fun TransitAlertCard(a: TransitAlert, onLineClick: (String) -> Unit = {}) {
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().appear(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(a.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

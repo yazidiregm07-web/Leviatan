@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material.icons.filled.CloseFullscreen
@@ -71,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.LeviatanApp
+import app.leviatan.data.Weather
+import app.leviatan.ui.components.appear
 import app.leviatan.data.Guidance
 import app.leviatan.data.GuidanceKind
 import app.leviatan.trip.ActiveTrip
@@ -124,6 +127,14 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
     var picking by remember { mutableStateOf<String?>(null) }
     var showTime by remember { mutableStateOf(false) }
     var sort by remember { mutableStateOf(SortBy.BEST) }
+    // Si llueve, se priorizan las rutas con menos andar (se puede cambiar con los filtros).
+    var raining by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (app.trip.request.value.mode == TimeMode.NOW && Weather.isRaining() == true) {
+            raining = true
+            if (sort == SortBy.BEST) sort = SortBy.WALK
+        }
+    }
     var estimatedFrom by remember { mutableStateOf<java.time.LocalDate?>(null) }
 
     LaunchedEffect(req) {
@@ -222,6 +233,14 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
                     TimePanel(req, onChange = { r -> app.trip.update { r } }, onDone = { showTime = false })
                 }
             }
+            if (raining) item {
+                Text(
+                    "🌧 Está lloviendo en Vigo: te enseño primero las rutas con menos andar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
             estimatedFrom?.takeIf { !loading }?.let { d ->
                 item {
                     Text(
@@ -312,7 +331,7 @@ private fun JourneyCard(j: Journey, live: Map<String, List<LiveArrival>?>?, onCl
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().appear(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -460,7 +479,7 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
         },
         sheetContent = {
           Column(Modifier.fillMaxWidth().height(screenH * 0.82f)) {
-            if (guiding) GuidanceBanner(active) { TripTracker.stop(context) }
+            androidx.compose.animation.AnimatedVisibility(guiding) { GuidanceBanner(active) { TripTracker.stop(context) } }
             LazyColumn(
                 Modifier.fillMaxWidth().weight(1f),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -494,6 +513,22 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                         }) {
                             Icon(Icons.Outlined.BookmarkAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Guardar")
                         }
+                        // Compartir tu llegada (WhatsApp o cualquier app).
+                        IconButton(onClick = {
+                            val buses = journey.buses.joinToString(" y ") { "el ${shortLine(it.routeId)}" }
+                            val text = buildString {
+                                append("Voy a ${dest.name}")
+                                if (buses.isNotEmpty()) append(" en $buses")
+                                append(". Llego hacia las ${clock(active?.journey?.arrive ?: journey.arrive)}.")
+                            }
+                            context.startActivity(
+                                android.content.Intent.createChooser(
+                                    android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                        .putExtra(android.content.Intent.EXTRA_TEXT, text),
+                                    "Compartir llegada",
+                                ),
+                            )
+                        }) { Icon(Icons.Filled.Share, "Compartir llegada", tint = MaterialTheme.colorScheme.primary) }
                     }
                 }
                 if (lineAlerts.isNotEmpty() || trafficOnRoute.isNotEmpty()) {

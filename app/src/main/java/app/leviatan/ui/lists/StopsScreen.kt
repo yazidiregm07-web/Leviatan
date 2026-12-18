@@ -37,6 +37,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.leviatan.LeviatanApp
+import app.leviatan.data.QrStops
+import androidx.compose.material.icons.filled.QrCode2
 import app.leviatan.data.Stop
 import app.leviatan.ui.components.SectionHeader
 import app.leviatan.ui.components.formatDistance
@@ -106,6 +108,14 @@ fun StopsScreen(onStopClick: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val results = remember(query, all) { app.repo.search(query) }
     val nearby = rememberNearby(15)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Escanear el QR del poste de la parada: se busca en el texto un número de parada que exista.
+    val scanner = androidx.activity.compose.rememberLauncherForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { r ->
+        val text = r.contents ?: return@rememberLauncherForActivityResult
+        val stop = QrStops.find(text) { n -> app.repo.stopByNumber(n) }
+        if (stop != null) onStopClick(stop.id)
+        else android.widget.Toast.makeText(context, "Ese QR no es de una parada de Vitrasa", android.widget.Toast.LENGTH_LONG).show()
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -113,6 +123,24 @@ fun StopsScreen(onStopClick: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item { SearchField(query, { query = it }, "Calle, parada o número", Modifier.padding(top = 8.dp)) }
+        if (query.isBlank()) item {
+            androidx.compose.material3.FilledTonalButton(
+                onClick = {
+                    scanner.launch(
+                        com.journeyapps.barcodescanner.ScanOptions()
+                            .setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+                            .setPrompt("Apunta al QR del poste de la parada")
+                            .setBeepEnabled(false)
+                            .setOrientationLocked(false),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.QrCode2, null)
+                androidx.compose.foundation.layout.Spacer(Modifier.padding(4.dp))
+                Text("Escanear QR de la parada")
+            }
+        }
 
         if (query.isNotBlank()) {
             if (results.isEmpty()) item {

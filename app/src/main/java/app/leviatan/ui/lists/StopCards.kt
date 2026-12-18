@@ -33,6 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.leviatan.LeviatanApp
+import app.leviatan.ui.components.appear
 import app.leviatan.data.LiveArrival
 import app.leviatan.data.Stop
 import app.leviatan.ui.components.LineChips
@@ -84,7 +85,7 @@ fun StopCard(
 ) {
     val lines = LeviatanApp.instance.repo.linesAt(stop.id)
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().appear(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         onClick = onClick,
