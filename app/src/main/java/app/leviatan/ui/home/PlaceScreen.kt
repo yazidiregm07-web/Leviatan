@@ -1,5 +1,6 @@
 package app.leviatan.ui.home
 
+import app.leviatan.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,7 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import app.leviatan.i18n.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,8 +68,8 @@ fun PlaceScreen(which: String, dark: Boolean, onBack: () -> Unit, onStopClick: (
                         }
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
-                actions = { IconButton(onClick = { editing = true }) { Icon(Icons.Outlined.Edit, "Cambiar dirección") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Volver")) } },
+                actions = { IconButton(onClick = { editing = true }) { Icon(Icons.Outlined.Edit, tr("Cambiar dirección")) } },
             )
         },
     ) { padding ->

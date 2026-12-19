@@ -1,5 +1,6 @@
 package app.leviatan.widget
 
+import app.leviatan.i18n.tr
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
@@ -23,7 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import app.leviatan.i18n.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -87,7 +88,7 @@ class WidgetConfigActivity : ComponentActivity() {
         Scaffold(topBar = {
             TopAppBar(
                 title = { Text("Parada del widget") },
-                navigationIcon = { IconButton(onClick = { finish() }) { Icon(Icons.Filled.Close, "Cancelar") } },
+                navigationIcon = { IconButton(onClick = { finish() }) { Icon(Icons.Filled.Close, tr("Cancelar")) } },
             )
         }) { pad ->
             Column(Modifier.padding(pad)) {
@@ -133,7 +134,7 @@ class WidgetConfigActivity : ComponentActivity() {
         Scaffold(topBar = {
             TopAppBar(
                 title = { Text("Trayecto del widget") },
-                navigationIcon = { IconButton(onClick = { finish() }) { Icon(Icons.Filled.Close, "Cancelar") } },
+                navigationIcon = { IconButton(onClick = { finish() }) { Icon(Icons.Filled.Close, tr("Cancelar")) } },
             )
         }) { pad ->
             LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp)) {

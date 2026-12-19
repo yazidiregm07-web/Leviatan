@@ -1,5 +1,6 @@
 package app.leviatan.ui.lines
 
+import app.leviatan.i18n.tr
 import app.leviatan.ui.theme.motifCorner
 import app.leviatan.ui.alerts.AlertsBanner
 import app.leviatan.ui.alerts.AlertsScreen
@@ -47,7 +48,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
-import androidx.compose.material3.Text
+import app.leviatan.i18n.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -100,7 +101,7 @@ fun LinesScreen(onLineClick: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             placeholder = { Text("Número o nombre de la línea") },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, "Borrar") } },
+            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, tr("Borrar")) } },
             singleLine = true,
             shape = MaterialTheme.shapes.extraLarge,
         )
@@ -182,7 +183,7 @@ fun LineScreen(routeId: String, dark: Boolean, onBack: () -> Unit, onStopClick: 
                         Text(prettyName(info.line.longName), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Volver")) } },
             )
         },
     ) { padding ->
@@ -204,7 +205,7 @@ fun LineScreen(routeId: String, dark: Boolean, onBack: () -> Unit, onStopClick: 
                 }
                 if (directions.size > 1) {
                     IconButton(onClick = { dir = directions[(directions.indexOf(dir) + 1) % directions.size] }) {
-                        Icon(Icons.Filled.SwapVert, "Cambiar sentido", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Filled.SwapVert, tr("Cambiar sentido"), tint = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -293,7 +294,7 @@ private fun LineTimetable(info: LineInfo, dir: Int, stops: List<Stop>) {
                     readOnly = true,
                     label = { Text("Parada") },
                     trailingIcon = {
-                        IconButton(onClick = { expanded = true }) { Icon(Icons.Filled.ArrowDropDown, "Elegir parada") }
+                        IconButton(onClick = { expanded = true }) { Icon(Icons.Filled.ArrowDropDown, tr("Elegir parada")) }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,

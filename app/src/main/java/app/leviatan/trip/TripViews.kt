@@ -1,5 +1,6 @@
 package app.leviatan.trip
 
+import app.leviatan.i18n.setTextL
 import android.content.Context
 import app.leviatan.LeviatanApp
 import app.leviatan.R
@@ -50,7 +51,7 @@ object TripViews {
 
         // Chapa de la línea (o "A pie" si ya no quedan buses).
         if (line != null) {
-            v.setTextViewText(R.id.badge, line)
+            v.setTextL(R.id.badge, line)
             val c = app.repo.line(line)?.color?.toInt()
             if (c != null) {
                 v.setInt(R.id.badge, "setBackgroundColor", c)
@@ -58,37 +59,37 @@ object TripViews {
                 v.setTextColor(R.id.badge, if (lum > 0.55) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
             }
         } else {
-            v.setTextViewText(R.id.badge, "A pie")
+            v.setTextL(R.id.badge, "A pie")
         }
 
         // Título, detalle y número grande.
         when {
             onBus && leg != null -> {
-                v.setTextViewText(R.id.title, g.title)
-                v.setTextViewText(R.id.sub, "Bájate en ${stopLabel(leg.to)}")
-                v.setTextViewText(R.id.big, GuidanceEngine.clock(leg.end))
-                v.setTextViewText(R.id.bigLabel, "bajas")
+                v.setTextL(R.id.title, g.title)
+                v.setTextL(R.id.sub, "Bájate en ${stopLabel(leg.to)}")
+                v.setTextL(R.id.big, GuidanceEngine.clock(leg.end))
+                v.setTextL(R.id.bigLabel, "bajas")
             }
             leg != null -> {
-                v.setTextViewText(R.id.title, if (g.kind == GuidanceKind.WAIT) "Pasa por ${stopLabel(leg.from)}" else g.title)
-                v.setTextViewText(
+                v.setTextL(R.id.title, if (g.kind == GuidanceKind.WAIT) "Pasa por ${stopLabel(leg.from)}" else g.title)
+                v.setTextL(
                     R.id.sub,
                     if (g.kind == GuidanceKind.LEAVE_AT) g.detail else "${GuidanceEngine.clock(leg.start)} · dirección ${leg.headsign}",
                 )
                 val live = t.nextBusLive
                 if (live != null) {
-                    v.setTextViewText(R.id.big, if (live <= 0) "ya" else "$live min")
-                    v.setTextViewText(R.id.bigLabel, "en directo")
+                    v.setTextL(R.id.big, if (live <= 0) "ya" else "$live min")
+                    v.setTextL(R.id.bigLabel, "en directo")
                 } else {
-                    v.setTextViewText(R.id.big, GuidanceEngine.clock(leg.start))
-                    v.setTextViewText(R.id.bigLabel, "programado")
+                    v.setTextL(R.id.big, GuidanceEngine.clock(leg.start))
+                    v.setTextL(R.id.bigLabel, "programado")
                 }
             }
             else -> {
-                v.setTextViewText(R.id.title, g.title)
-                v.setTextViewText(R.id.sub, g.detail)
-                v.setTextViewText(R.id.big, GuidanceEngine.clock(t.journey.arrive))
-                v.setTextViewText(R.id.bigLabel, "llegas")
+                v.setTextL(R.id.title, g.title)
+                v.setTextL(R.id.sub, g.detail)
+                v.setTextL(R.id.big, GuidanceEngine.clock(t.journey.arrive))
+                v.setTextL(R.id.bigLabel, "llegas")
             }
         }
         if (!big) return
@@ -114,13 +115,13 @@ object TripViews {
                 if (k > 0) dot.setInt(R.id.seg, "setImageAlpha", if (passed) 255 else 120)
                 v.addView(R.id.dots, dot)
             }
-            v.setTextViewText(R.id.fromStop, leg.from.name)
-            v.setTextViewText(R.id.toStop, leg.to.name)
+            v.setTextL(R.id.fromStop, leg.from.name)
+            v.setTextL(R.id.toStop, leg.to.name)
         } else {
-            v.setTextViewText(R.id.fromStop, "")
-            v.setTextViewText(R.id.toStop, t.journey.legs.last().to.name)
+            v.setTextL(R.id.fromStop, "")
+            v.setTextL(R.id.toStop, t.journey.legs.last().to.name)
         }
-        v.setTextViewText(
+        v.setTextL(
             R.id.chip,
             when (g.kind) {
                 GuidanceKind.LEAVE_AT -> "Aún no hace falta salir"
@@ -133,7 +134,7 @@ object TripViews {
                 GuidanceKind.ARRIVED -> "Has llegado"
             },
         )
-        v.setTextViewText(R.id.arrive, "llegas ${GuidanceEngine.clock(t.journey.arrive)}")
+        v.setTextL(R.id.arrive, "llegas ${GuidanceEngine.clock(t.journey.arrive)}")
     }
 
 }

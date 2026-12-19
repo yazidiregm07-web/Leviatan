@@ -47,6 +47,7 @@ class StopViewModel(private val stopId: String) : ViewModel() {
     val state: StateFlow<StopUiState> = _state.asStateFlow()
 
     init {
+        runCatching { LeviatanApp.instance.prefs.history.stopViewed(stopId) }
         app.prefs.addRecent(stopId)
         viewModelScope.launch {
             val today = TransitRepository.today()

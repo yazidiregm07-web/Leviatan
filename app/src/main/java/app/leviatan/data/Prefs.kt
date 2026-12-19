@@ -1,5 +1,6 @@
 package app.leviatan.data
 
+import app.leviatan.i18n.Lang
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,6 +73,28 @@ class Prefs(context: Context) {
         sp.edit().putString(KEY_PALETTE, p.name).apply()
         _palette.value = p
     }
+
+    private val _language = MutableStateFlow(
+        runCatching { Lang.valueOf(sp.getString("language", null) ?: "") }.getOrDefault(Lang.ES)
+    )
+    val language: StateFlow<Lang> = _language.asStateFlow()
+
+    fun setLanguage(l: Lang) {
+        sp.edit().putString("language", l.name).apply()
+        app.leviatan.i18n.L10n.setLanguage(l)
+        _language.value = l
+    }
+
+    private val _largeText = MutableStateFlow(sp.getBoolean("large_text", false))
+    val largeText: StateFlow<Boolean> = _largeText.asStateFlow()
+
+    fun setLargeText(v: Boolean) {
+        sp.edit().putBoolean("large_text", v).apply()
+        _largeText.value = v
+    }
+
+    /** Historial de uso (solo en el móvil). */
+    val history = History(sp)
 
     private val _stopStyle = MutableStateFlow(
         runCatching { StopStyle.valueOf(sp.getString(KEY_STYLE, null) ?: "") }.getOrDefault(StopStyle.COMPLETO)

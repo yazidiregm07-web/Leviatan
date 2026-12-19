@@ -35,6 +35,8 @@ class TripState {
 
     /** Últimos resultados calculados (para abrir el detalle). */
     @Volatile var results: List<Journey> = emptyList()
+    /** Abrir la primera ruta al calcularlas (accesos directos «Llévame a…»). */
+    @Volatile var autoOpenFirst = false
     @Volatile var resultsDate: LocalDate = TransitRepository.today()
     @Volatile var resultsOrigin: TripPoint? = null
     @Volatile var resultsDestination: TripPoint? = null

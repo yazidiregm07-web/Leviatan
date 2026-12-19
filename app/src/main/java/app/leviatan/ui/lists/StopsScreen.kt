@@ -1,5 +1,6 @@
 package app.leviatan.ui.lists
 
+import app.leviatan.i18n.tr
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,7 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
+import app.leviatan.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,7 +87,7 @@ fun SearchField(query: String, onChange: (String) -> Unit, placeholder: String, 
         modifier = modifier.fillMaxWidth(),
         placeholder = { Text(placeholder) },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
-        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Clear, "Borrar") } },
+        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Clear, tr("Borrar")) } },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         shape = MaterialTheme.shapes.extraLarge,
@@ -114,7 +115,7 @@ fun StopsScreen(onStopClick: (String) -> Unit) {
         val text = r.contents ?: return@rememberLauncherForActivityResult
         val stop = QrStops.find(text) { n -> app.repo.stopByNumber(n) }
         if (stop != null) onStopClick(stop.id)
-        else android.widget.Toast.makeText(context, "Ese QR no es de una parada de Vitrasa", android.widget.Toast.LENGTH_LONG).show()
+        else android.widget.Toast.makeText(context, tr("Ese QR no es de una parada de Vitrasa"), android.widget.Toast.LENGTH_LONG).show()
     }
 
     LazyColumn(

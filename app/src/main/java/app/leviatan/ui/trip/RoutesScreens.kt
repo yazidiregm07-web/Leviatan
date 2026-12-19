@@ -1,5 +1,6 @@
 package app.leviatan.ui.trip
 
+import app.leviatan.i18n.tr
 import app.leviatan.ui.theme.motifCorner
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -54,7 +55,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import app.leviatan.i18n.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -165,6 +166,11 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
                 app.trip.resultsOrigin = origin; app.trip.resultsDestination = destination
                 if (raw.isEmpty()) error = "No encuentro buses para ese viaje a esa hora. Prueba con otra hora o con otro día."
                 loading = false
+                // «Llévame a casa / al trabajo»: abre directamente la mejor ruta.
+                if (app.trip.autoOpenFirst) {
+                    app.trip.autoOpenFirst = false
+                    if (raw.isNotEmpty()) onOpen(0)
+                }
                 // Después, tiempos a pie por calles reales (sin hacer esperar).
                 val refined = kotlinx.coroutines.withTimeoutOrNull(15_000) {
                     kotlinx.coroutines.coroutineScope {
@@ -193,7 +199,7 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text("Rutas") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Volver")) } },
             )
         },
     ) { padding ->
@@ -217,7 +223,7 @@ fun RoutesScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
                         IconButton(onClick = {
                             val d = req.destination ?: return@IconButton
                             app.trip.update { it.copy(origin = d, destination = it.origin) }
-                        }) { Icon(Icons.Filled.SwapVert, "Invertir") }
+                        }) { Icon(Icons.Filled.SwapVert, tr("Invertir")) }
                     }
                 }
             }
@@ -455,7 +461,7 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
     ) { granted ->
         if (app.location.hasPermission()) TripTracker.start(context, journey, walkPaths)
-        else Toast.makeText(context, "Activa la ubicación para seguir el viaje", Toast.LENGTH_SHORT).show()
+        else Toast.makeText(context, tr("Activa la ubicación para seguir el viaje"), Toast.LENGTH_SHORT).show()
     }
     val firstBus = journey.buses.firstOrNull()
     val catch = liveCatch(journey, live)
@@ -476,7 +482,7 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
         topBar = {
             TopAppBar(
                 title = { Text("${clock(journey.depart)} → ${clock(journey.arrive)} · ${durationText(journey.duration)}") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Volver")) } },
             )
         },
         sheetContent = {
@@ -512,7 +518,7 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                             val o = req.origin
                             val d = req.destination ?: return@OutlinedButton
                             app.prefs.saveTrip(SavedTrip(d.label, o, d))
-                            Toast.makeText(context, "Guardado en Mis trayectos", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, tr("Guardado en Mis trayectos"), Toast.LENGTH_SHORT).show()
                         }) {
                             Icon(Icons.Outlined.BookmarkAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Guardar")
                         }
@@ -531,7 +537,7 @@ fun RouteDetailScreen(index: Int, dark: Boolean, onBack: () -> Unit, onStopClick
                                     "Compartir llegada",
                                 ),
                             )
-                        }) { Icon(Icons.Filled.Share, "Compartir llegada", tint = MaterialTheme.colorScheme.primary) }
+                        }) { Icon(Icons.Filled.Share, tr("Compartir llegada"), tint = MaterialTheme.colorScheme.primary) }
                     }
                 }
                 if (lineAlerts.isNotEmpty() || trafficOnRoute.isNotEmpty()) {

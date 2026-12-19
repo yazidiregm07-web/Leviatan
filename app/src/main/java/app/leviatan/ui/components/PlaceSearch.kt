@@ -1,5 +1,6 @@
 package app.leviatan.ui.components
 
+import app.leviatan.i18n.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import app.leviatan.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -130,7 +131,7 @@ fun PlacePickerDialog(
                     placeholder = { Text("Calle y número, sitio o parada") },
                     leadingIcon = { Icon(Icons.Filled.Search, null) },
                     trailingIcon = if (query.isNotEmpty()) ({
-                        IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Borrar") }
+                        IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, tr("Borrar")) }
                     }) else null,
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
@@ -251,7 +252,7 @@ private fun PlaceRow(
                     Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (onRemove != null) IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, "Quitar", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (onRemove != null) IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, tr("Quitar"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         HorizontalDivider(Modifier.padding(start = 74.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
     }

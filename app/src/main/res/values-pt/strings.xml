@@ -1,0 +1,15 @@
+<resources>
+    <string name="widget_stop_small_desc">Paragem (pequeno): o próximo autocarro de uma paragem</string>
+    <string name="widget_stop_medium_desc">Paragem (médio): os próximos autocarros de uma paragem</string>
+    <string name="widget_stop_large_desc">Paragem (grande): todas as linhas de uma paragem com os minutos</string>
+    <string name="widget_trip_desc">A tua viagem: o passo atual da viagem em curso</string>
+    <string name="widget_route_desc">Trajeto: o próximo autocarro de um trajeto guardado</string>
+    <string name="sc_home">Casa</string>
+    <string name="sc_home_long">Leva-me a casa</string>
+    <string name="sc_work">Trabalho</string>
+    <string name="sc_work_long">Leva-me ao trabalho</string>
+    <string name="sc_near">Paragem perto</string>
+    <string name="sc_near_long">Paragem mais próxima</string>
+    <string name="widget_near_desc">Perto de ti: a paragem mais próxima com os próximos autocarros</string>
+    <string name="widget_favorites_desc">As tuas paragens: o próximo autocarro de cada paragem favorita</string>
+</resources>

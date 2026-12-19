@@ -1,0 +1,90 @@
+^Parada (\d+) · ♿ accesible$	Stop $1 · ♿ accessible	Paragem $1 · ♿ acessível
+^Llega en (\d+) min$	Arrives in $1 min	Chega em $1 min
+^(\d+) min a pie$	$1 min on foot	$1 min a pé
+^(\d+) calles cortadas hoy$	$1 road closures today	$1 ruas cortadas hoje
+^(\d+) buses en ruta · posición estimada$	$1 buses on route · estimated position	$1 autocarros na rota · posição estimada
+^(\d+) trasbordos$	$1 transfers	$1 transbordos
+^(\d+) salidas$	$1 departures	$1 partidas
+^(\d+) avisos de Vitrasa(.*)$	$1 Vitrasa alerts$2	$1 avisos da Vitrasa$2
+^1 aviso de Vitrasa(.*)$	1 Vitrasa alert$1	1 aviso da Vitrasa$1
+^Andando todo el camino · (.+)$	Walking all the way · $1	A pé todo o caminho · $1
+^Avisos de la línea (.+)$	Alerts for line $1	Avisos da linha $1
+^Aún no has guardado (.+)$	You haven't saved $1 yet	Ainda não guardaste $1
+^Bájate aquí: (.+)$	Get off here: $1	Sai aqui: $1
+^Bájate en (.+) hacia las (.+)$	Get off at $1 around $2	Sai em $1 por volta das $2
+^Bájate en (.+)$	Get off at $1	Sai em $1
+^Calles cortadas \((\d+)\)$	Road closures ($1)	Ruas cortadas ($1)
+^Camina (.+) \((.+)\)$	Walk $1 ($2)	Caminha $1 ($2)
+^Camina hasta (.+)$	Walk to $1	Caminha até $1
+^Cerca de ti · (.+)$	Near you · $1	Perto de ti · $1
+^Da media vuelta(.*)$	Turn around$1	Dá meia-volta$1
+^Del (.+) al (.+)$	From $1 to $2	De $1 a $2
+^Desde (.+) · sal a las (.+) y llegas a las (.+)$	From $1 · leave at $2 and arrive at $3	De $1 · sai às $2 e chegas às $3
+^Desde el (.+)$	From $1	Desde $1
+^Desde (.+)$	From $1	De $1
+^El (\S+) pasa por (.+)$	The $1 stops at $2	O $1 passa por $2
+^El (\S+) pasa en (\d+) min(.*)$	The $1 comes in $2 min$3	O $1 passa em $2 min$3
+^En directo · actualizado hace (.+)$	Live · updated $1 ago	Em tempo real · atualizado há $1
+^En directo · (.+)$	Live · $1	Em tempo real · $1
+^En la rotonda, sigue(.*)$	At the roundabout, continue$1	Na rotunda, segue$1
+^Espera el (.+)$	Wait for the $1	Espera o $1
+^Gira (.+)$	Turn $1	Vira $1
+^Hasta (.+): (.+)$	To $1: $2	Até $1: $2
+^Hasta el (.+)$	Until $1	Até $1
+^Hacia (.+)$	Towards $1	Para $1
+^Llegar antes de (.+), (.+)$	Arrive by $1, $2	Chegar antes de $1, $2
+^Llegas a las (.+)$	You arrive at $1	Chegas às $1
+^Llegas a (.+)$	You arrive at $1	Chegas a $1
+^Línea (.+)$	Line $1	Linha $1
+^No llegas al (.+) de ahora$	You won't make the current $1	Não chegas ao $1 de agora
+^No se pudo calcular la ruta: (.+)$	Couldn't calculate the route: $1	Não foi possível calcular a rota: $1
+^No se pudo guardar: (.+)$	Couldn't save: $1	Não foi possível guardar: $1
+^No se pudo leer: (.+)$	Couldn't read: $1	Não foi possível ler: $1
+^Nº (.+)$	No. $1	N.º $1
+^Parada (\d+)$	Stop $1	Paragem $1
+^Parada (.+) · dirección (.+)$	Stop $1 · towards $2	Paragem $1 · sentido $2
+^Paradas cerca de (.+)$	Stops near $1	Paragens perto de $1
+^Pasa en (\d+) min y te quedan (\d+) min andando\.$	It comes in $1 min and you have $2 min of walking left.	Passa em $1 min e faltam-te $2 min a pé.
+^Pasa por (.+)$	Stops at $1	Passa por $1
+^Plan: salida (.+) · llegada (.+)$	Plan: leave $1 · arrive $2	Plano: saída $1 · chegada $2
+^Quedan (\d+) paradas$	$1 stops left	Faltam $1 paragens
+^Sal a las (.+) y llegas a las (.+)$	Leave at $1 and arrive at $2	Sai às $1 e chegas às $2
+^Sal a las (.+)$	Leave at $1	Sai às $1
+^Sal de (.+)$	Leave from $1	Sai de $1
+^Sale a las (.+) \(en (\d+) min\) · dirección (.+)$	Leaves at $1 (in $2 min) · towards $3	Sai às $1 (em $2 min) · sentido $3
+^Sale de (.+) a las (.+)$	Leaves from $1 at $2	Sai de $1 às $2
+^Salir (.+), (.+)$	Leave $1, $2	Sair $1, $2
+^Sigue recto(.*)$	Go straight$1	Segue em frente$1
+^Sigue (.+)$	Continue $1	Segue $1
+^Sigue(.*)$	Continue$1	Segue$1
+^Te quedan (\d+) min andando hasta (.+)$	You have $1 min of walking left to $2	Faltam-te $1 min a pé até $2
+^Tu (\S+) está llegando$	Your $1 is arriving	O teu $1 está a chegar
+^Tu (\S+) llega en (\d+) min$	Your $1 arrives in $2 min	O teu $1 chega em $2 min
+^Tu parada · nº (.+)$	Your stop · no. $1	A tua paragem · n.º $1
+^Tu viaje · a (.+)$	Your trip · to $1	A tua viagem · para $1
+^Tu viaje · llegas a las (.+)$	Your trip · arrive at $1	A tua viagem · chegas às $1
+^Ve a (.+)$	Go to $1	Vai a $1
+^Vitrasa \((\d+)\)$	Vitrasa ($1)	Vitrasa ($1)
+^Voy a (.+)$	I'm going to $1	Vou para $1
+^a (\d.*)$	$1 away	a $1
+^dirección (.+)$	towards $1	sentido $1
+^llegas (.+)$	arrive $1	chegas $1
+^nº (.+)$	no. $1	n.º $1
+^sale (.+)$	leaves $1	sai $1
+^¡Sal ya! El (\S+) llega en (\d+) min$	Leave now! The $1 arrives in $2 min	Sai já! O $1 chega em $2 min
+^¡Sal ya!(.*)$	Leave now!$1	Sai já!$1
+^Último directo recibido hace (.+)$	Last live data received $1 ago	Último tempo real recebido há $1
+^● en (\d+) min$	● in $1 min	● em $1 min
+^en (\d+) min$	in $1 min	em $1 min
+^⚠ Aviso de Vitrasa en (.+)$	⚠ Vitrasa alert on $1	⚠ Aviso da Vitrasa em $1
+^⚠ El que pasa en (\d+) min no te da tiempo \((\d+) min andando\)\.(.*)$	⚠ You won't make the one in $1 min ($2 min walking).$3	⚠ Não chegas ao que passa em $1 min ($2 min a pé).$3
+^(.+) siempre es claro\.$	$1 is always light.	$1 é sempre claro.
+^(.+) siempre es oscuro\.$	$1 is always dark.	$1 é sempre escuro.
+^(.+) · línea (.+)$	$1 · line $2	$1 · linha $2
+^(.+) · dirección (.+)$	$1 · towards $2	$1 · sentido $2
+^(\d+) paradas · (.+)$	$1 stops · $2	$1 paragens · $2
+^(.+) · llegas hacia las (.+)$	$1 · you arrive around $2	$1 · chegas por volta das $2
+^(.+) · el (\S+) sale a las (.+)$	$1 · the $2 leaves at $3	$1 · o $2 sai às $3
+^(.+) · el (\S+) sale en (\d+) min$	$1 · the $2 leaves in $3 min	$1 · o $2 sai em $3 min
+^Camina hasta (.+)$	Walk to $1	Caminha até $1
+^(.+) min (\d+) s$	$1 min $2 s	$1 min $2 s

@@ -1,5 +1,6 @@
 package app.leviatan.widget
 
+import app.leviatan.i18n.setTextL
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -152,33 +153,33 @@ object Widgets {
         if (rows == 1) {
             val v = RemoteViews(c.packageName, R.layout.widget_big)
             val first = list.firstOrNull()
-            v.setTextViewText(R.id.title, name)
-            v.setTextViewText(R.id.big, first?.let { "${it.line} · ${minutesText(it.minutes)}" } ?: "Sin buses")
-            v.setTextViewText(R.id.subtitle, first?.let { "${it.headsign} · $sub" } ?: sub)
+            v.setTextL(R.id.title, name)
+            v.setTextL(R.id.big, first?.let { "${it.line} · ${minutesText(it.minutes)}" } ?: "Sin buses")
+            v.setTextL(R.id.subtitle, first?.let { "${it.headsign} · $sub" } ?: sub)
             v.setOnClickPendingIntent(R.id.root, open)
             v.setOnClickPendingIntent(R.id.refresh, refreshIntent(c, cls, id))
             return v.themed(hasBig = true)
         }
         val v = RemoteViews(c.packageName, R.layout.widget_stop)
-        v.setTextViewText(R.id.title, "$name · $number")
-        v.setTextViewText(R.id.subtitle, sub)
+        v.setTextL(R.id.title, "$name · $number")
+        v.setTextL(R.id.subtitle, sub)
         v.removeAllViews(R.id.rows)
         val shown = if (rows >= 6) list.distinctBy { it.line + it.headsign }.take(rows) else list.take(rows)
         shown.forEach { a ->
             val r = RemoteViews(c.packageName, R.layout.widget_row)
-            r.setTextViewText(R.id.line, a.line)
+            r.setTextL(R.id.line, a.line)
             val color = LeviatanApp.instance.repo.line(a.line)?.color?.toInt()
             if (color != null) {
                 r.setInt(R.id.line, "setBackgroundColor", color)
                 r.setTextColor(R.id.line, if (luminance(color) > 0.55) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
             }
-            r.setTextViewText(R.id.head, a.headsign)
-            r.setTextViewText(R.id.min, minutesText(a.minutes))
+            r.setTextL(R.id.head, a.headsign)
+            r.setTextL(R.id.min, minutesText(a.minutes))
             r.setTextColor(R.id.min, accent())
             v.addView(R.id.rows, r)
         }
         v.setViewVisibility(R.id.empty, if (shown.isEmpty()) View.VISIBLE else View.GONE)
-        v.setTextViewText(R.id.empty, "No hay buses en camino ahora")
+        v.setTextL(R.id.empty, "No hay buses en camino ahora")
         v.setOnClickPendingIntent(R.id.root, open)
         v.setOnClickPendingIntent(R.id.refresh, refreshIntent(c, cls, id))
         return v.themed()
@@ -191,9 +192,9 @@ object Widgets {
 
     private fun simple(c: Context, layout: Int, title: String, sub: String, click: PendingIntent): RemoteViews {
         val v = RemoteViews(c.packageName, layout)
-        v.setTextViewText(R.id.title, title)
-        if (layout == R.layout.widget_big) v.setTextViewText(R.id.big, "")
-        v.setTextViewText(R.id.subtitle, sub)
+        v.setTextL(R.id.title, title)
+        if (layout == R.layout.widget_big) v.setTextL(R.id.big, "")
+        v.setTextL(R.id.subtitle, sub)
         v.setOnClickPendingIntent(R.id.root, click)
         return v.themed(hasBig = layout == R.layout.widget_big)
     }
@@ -215,7 +216,7 @@ object Widgets {
                 val live = withTimeoutOrNull(9000) { runCatching { app.repo.liveArrivals(s) }.getOrNull() }
                 val list = live ?: app.repo.cachedLive(s.id)?.arrivals.orEmpty()
                 val v = stopViews(c, NearWidget::class.java, id, s.name, s.number, list, 3, (if (live != null) "En directo" else "Sin conexión") + " · a $d m")
-                v.setTextViewText(R.id.title, "Cerca de ti · ${s.name}")
+                v.setTextL(R.id.title, "Cerca de ti · ${s.name}")
                 mgr.updateAppWidget(id, v)
             } finally {
                 pending?.invoke()
@@ -239,21 +240,21 @@ object Widgets {
                     s to (withTimeoutOrNull(8000) { runCatching { app.repo.liveArrivals(s) }.getOrNull() } ?: app.repo.cachedLive(s.id)?.arrivals.orEmpty())
                 }
                 val v = RemoteViews(c.packageName, R.layout.widget_stop)
-                v.setTextViewText(R.id.title, "Tus paradas")
+                v.setTextL(R.id.title, "Tus paradas")
                 val now = LocalTime.now(TransitRepository.ZONE)
-                v.setTextViewText(R.id.subtitle, "En directo · ${"%02d:%02d".format(now.hour, now.minute)}")
+                v.setTextL(R.id.subtitle, "En directo · ${"%02d:%02d".format(now.hour, now.minute)}")
                 v.removeAllViews(R.id.rows)
                 lives.forEach { (s, list) ->
                     val a = list.firstOrNull()
                     val r = RemoteViews(c.packageName, R.layout.widget_row)
-                    r.setTextViewText(R.id.line, a?.line ?: "—")
+                    r.setTextL(R.id.line, a?.line ?: "—")
                     val color = a?.let { app.repo.line(it.line)?.color?.toInt() }
                     if (color != null) {
                         r.setInt(R.id.line, "setBackgroundColor", color)
                         r.setTextColor(R.id.line, if (luminance(color) > 0.55) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
                     }
-                    r.setTextViewText(R.id.head, s.name)
-                    r.setTextViewText(R.id.min, a?.let { minutesText(it.minutes) } ?: "")
+                    r.setTextL(R.id.head, s.name)
+                    r.setTextL(R.id.min, a?.let { minutesText(it.minutes) } ?: "")
                     r.setTextColor(R.id.min, accent())
                     r.setOnClickPendingIntent(R.id.head, openApp(c, { it.putExtra(EXTRA_OPEN_STOP, s.id) }, 500 + s.number))
                     v.addView(R.id.rows, r)
@@ -278,9 +279,9 @@ object Widgets {
         val v: RemoteViews
         if (t == null) {
             v = RemoteViews(c.packageName, R.layout.widget_big)
-            v.setTextViewText(R.id.title, "Tu viaje")
-            v.setTextViewText(R.id.big, "Sin viaje en curso")
-            v.setTextViewText(R.id.subtitle, "Busca una ruta y pulsa Empezar para seguirla aquí")
+            v.setTextL(R.id.title, "Tu viaje")
+            v.setTextL(R.id.big, "Sin viaje en curso")
+            v.setTextL(R.id.subtitle, "Busca una ruta y pulsa Empezar para seguirla aquí")
             v.setViewVisibility(R.id.progress, View.GONE)
             v.setViewVisibility(R.id.refresh, View.GONE)
             v.setOnClickPendingIntent(R.id.root, openApp(c, code = 7))
@@ -288,7 +289,7 @@ object Widgets {
         } else {
             // Mismo diseño que la notificación: línea, minutos, paradas en puntos y llegada.
             v = RemoteViews(c.packageName, R.layout.widget_trip_live)
-            v.setTextViewText(R.id.header, "Tu viaje · a ${t.journey.legs.last().to.name}")
+            v.setTextL(R.id.header, "Tu viaje · a ${t.journey.legs.last().to.name}")
             TripViews.fill(c, v, t, big = true)
             v.setTextColor(R.id.big, accent())
             v.setOnClickPendingIntent(R.id.root, TripService.openIntent(c))
@@ -309,25 +310,25 @@ object Widgets {
             pending?.invoke(); return
         }
         val v0 = RemoteViews(c.packageName, R.layout.widget_big)
-        v0.setTextViewText(R.id.title, "→ ${trip.name}")
-        v0.setTextViewText(R.id.big, "Calculando…")
+        v0.setTextL(R.id.title, "→ ${trip.name}")
+        v0.setTextL(R.id.big, "Calculando…")
         v0.setOnClickPendingIntent(R.id.root, openApp(c, { it.putExtra(EXTRA_OPEN_ROUTE, trip.name) }, 100 + id))
         v0.setOnClickPendingIntent(R.id.refresh, refreshIntent(c, RouteWidget::class.java, id))
         mgr.updateAppWidget(id, v0.themed(hasBig = true))
         scope.launch {
             try {
                 val v = RemoteViews(c.packageName, R.layout.widget_big)
-                v.setTextViewText(R.id.title, "→ ${trip.name}")
+                v.setTextL(R.id.title, "→ ${trip.name}")
                 v.setOnClickPendingIntent(R.id.root, openApp(c, { it.putExtra(EXTRA_OPEN_ROUTE, trip.name) }, 100 + id))
                 v.setOnClickPendingIntent(R.id.refresh, refreshIntent(c, RouteWidget::class.java, id))
                 val best = withTimeoutOrNull(9000) { nextJourney(trip) }
                 val bus = best?.buses?.firstOrNull()
                 if (best == null) {
-                    v.setTextViewText(R.id.big, "Sin ruta ahora")
-                    v.setTextViewText(R.id.subtitle, "No encuentro buses para este trayecto")
+                    v.setTextL(R.id.big, "Sin ruta ahora")
+                    v.setTextL(R.id.subtitle, "No encuentro buses para este trayecto")
                 } else if (bus == null) {
-                    v.setTextViewText(R.id.big, "Mejor andando")
-                    v.setTextViewText(R.id.subtitle, "Llegas a las ${GuidanceEngine.clock(best.arrive)}")
+                    v.setTextL(R.id.big, "Mejor andando")
+                    v.setTextL(R.id.subtitle, "Llegas a las ${GuidanceEngine.clock(best.arrive)}")
                 } else {
                     val line = app.repo.lineOfRoute(bus.routeId)?.shortName ?: bus.routeId
                     val stop = bus.from.stopId?.let { app.repo.stop(it) }
@@ -335,8 +336,8 @@ object Widgets {
                         runCatching { app.repo.liveArrivals(s) }.getOrNull()
                             ?.filter { it.line.equals(line, true) }?.minOfOrNull { it.minutes }
                     }
-                    v.setTextViewText(R.id.big, "$line · " + (live?.let { minutesText(it) + " (directo)" } ?: "sale ${GuidanceEngine.clock(bus.start)}"))
-                    v.setTextViewText(
+                    v.setTextL(R.id.big, "$line · " + (live?.let { minutesText(it) + " (directo)" } ?: "sale ${GuidanceEngine.clock(bus.start)}"))
+                    v.setTextL(
                         R.id.subtitle,
                         "Desde ${bus.from.name} · sal a las ${GuidanceEngine.clock(best.depart)} y llegas a las ${GuidanceEngine.clock(best.arrive)}",
                     )

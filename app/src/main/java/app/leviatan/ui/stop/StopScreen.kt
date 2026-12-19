@@ -1,5 +1,8 @@
 package app.leviatan.ui.stop
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.leviatan.i18n.tr
 import app.leviatan.ui.alerts.AlertsBanner
 import app.leviatan.ui.alerts.AlertsScreen
 import app.leviatan.ui.alerts.alertsText
@@ -42,7 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import app.leviatan.i18n.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -132,16 +135,17 @@ fun StopScreen(stopId: String, onBack: () -> Unit, onOpenMap: () -> Unit, onOpen
                             style = MaterialTheme.typography.titleMedium,
                         )
                         state.stop?.let {
-                            Text("Parada ${it.number}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            // Vitrasa marca sus paradas como accesibles en silla de ruedas (wheelchair_boarding=1 en el GTFS).
+                            Text("Parada ${it.number} · ♿ accesible", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Volver")) }
                 },
                 actions = {
-                    IconButton(onClick = onOpenMap) { Icon(Icons.Filled.Map, "Ver buses en el mapa") }
-                    IconButton(onClick = { vm.refresh() }) { Icon(Icons.Filled.Refresh, "Actualizar") }
+                    IconButton(onClick = onOpenMap) { Icon(Icons.Filled.Map, tr("Ver buses en el mapa")) }
+                    IconButton(onClick = { vm.refresh() }) { Icon(Icons.Filled.Refresh, tr("Actualizar")) }
                     IconButton(onClick = { LeviatanApp.instance.prefs.toggleFavorite(stopId) }) {
                         Icon(
                             if (isFav) Icons.Filled.Star else Icons.Outlined.StarOutline,
@@ -334,9 +338,15 @@ private fun secondsLeft(a: LiveArrival, fetchedAt: Long, now: Long): Long {
 private fun HeroArrival(a: LiveArrival, fetchedAt: Long, now: Long) {
     val color = lineColor(a.line)
     val left = secondsLeft(a, fetchedAt, now)
+    // TalkBack lee la tarjeta entera de una vez: línea, destino y cuándo llega.
+    val spoken = listOf(
+        tr("Línea ${a.line}"), a.headsign,
+        if (a.minutes <= 0 || left == 0L) tr("Llegando") else tr("Llega en ${(left + 59) / 60} min"),
+    ).joinToString(", ")
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
     ) {
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -449,8 +459,9 @@ fun ApproachBar(meters: Int, color: Color, maxMeters: Int = 3000) {
 
 @Composable
 private fun ArrivalRow(a: LiveArrival, fetchedAt: Long, now: Long) {
+    val spoken = listOf(tr("Línea ${a.line}"), a.headsign, if (a.minutes <= 0) tr("Llegando") else tr("Llega en ${a.minutes} min")).joinToString(", ")
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = spoken }.padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LineBadge(a.line, minWidth = 44.dp)

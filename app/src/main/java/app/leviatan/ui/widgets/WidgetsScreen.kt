@@ -1,5 +1,6 @@
 package app.leviatan.ui.widgets
 
+import app.leviatan.i18n.tr
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.widget.Toast
@@ -24,7 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import app.leviatan.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,7 +104,7 @@ fun WidgetsScreen() {
                             val mgr = AppWidgetManager.getInstance(context)
                             val ok = mgr.isRequestPinAppWidgetSupported &&
                                 mgr.requestPinAppWidget(ComponentName(context, spec.cls), null, null)
-                            if (!ok) Toast.makeText(context, "Tu móvil no deja añadirlo desde aquí: mantén pulsada la pantalla de inicio › Widgets › Leviatan", Toast.LENGTH_LONG).show()
+                            if (!ok) Toast.makeText(context, tr("Tu móvil no deja añadirlo desde aquí: mantén pulsada la pantalla de inicio › Widgets › Leviatan"), Toast.LENGTH_LONG).show()
                         }) {
                             Icon(Icons.Filled.Add, null)
                             Spacer(Modifier.width(6.dp))

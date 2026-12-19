@@ -13,8 +13,8 @@ android {
         applicationId = "app.leviatan"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.1.3"
+        versionCode = 20
+        versionName = "1.2.0"
 
         ndk {
             // Solo móviles reales (ARM): el APK pesa la mitad.

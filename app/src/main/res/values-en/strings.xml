@@ -1,0 +1,15 @@
+<resources>
+    <string name="widget_stop_small_desc">Stop (small): the next bus at a stop</string>
+    <string name="widget_stop_medium_desc">Stop (medium): the next buses at a stop</string>
+    <string name="widget_stop_large_desc">Stop (large): every line at a stop with its minutes</string>
+    <string name="widget_trip_desc">Your trip: the current step of your trip</string>
+    <string name="widget_route_desc">Trip: the next bus for a saved trip</string>
+    <string name="sc_home">Home</string>
+    <string name="sc_home_long">Take me home</string>
+    <string name="sc_work">Work</string>
+    <string name="sc_work_long">Take me to work</string>
+    <string name="sc_near">Nearby stop</string>
+    <string name="sc_near_long">Nearest stop</string>
+    <string name="widget_near_desc">Near you: the nearest stop with its next buses</string>
+    <string name="widget_favorites_desc">Your stops: the next bus at each favourite stop</string>
+</resources>

@@ -144,6 +144,14 @@ Los widgets de la fase 4 seguirán el tema elegido.
 ### v1.1.3 ✅
 - ✅ Tu viaje sigue el bus de tu plan en el directo (el más cercano a su hora), no el primero de la línea que pase: se acabó el «ya» con 16 min de margen
 
+### v1.2.0 · Idiomas, notas del parche y extras ✅
+- Idiomas: español, inglés y portugués (Ajustes › Idioma, o el del móvil). Gallego descartado.
+- Notas del parche en Ajustes: versión actual y todas las anteriores.
+- Historial y estadísticas: viajes, líneas y paradas más usadas, tiempo esperando y en el bus.
+- Accesibilidad: TalkBack en minutos y paradas, texto grande, paradas marcadas accesibles.
+- Atajos «Llévame a casa / al trabajo» desde el icono, que abren directamente la mejor ruta.
+- Modo sin conexión: aviso en pantalla y horarios guardados en el móvil.
+
 ### Fase 5 · Extras
 - ✅ (v1.0.0) **Escanear QR** de la parada (pestaña Paradas)
 - ✅ (v1.0.0) **Compartir llegada** por WhatsApp o cualquier app (detalle de la ruta)

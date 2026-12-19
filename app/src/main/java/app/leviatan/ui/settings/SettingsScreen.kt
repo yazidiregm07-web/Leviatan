@@ -1,5 +1,7 @@
 package app.leviatan.ui.settings
 
+import app.leviatan.i18n.tr
+import app.leviatan.i18n.Lang
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -29,6 +31,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
@@ -45,7 +50,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Text
+import app.leviatan.i18n.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -80,7 +85,7 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}) {
     val app = LeviatanApp.instance
     val context = LocalContext.current
     val theme by app.prefs.theme.collectAsStateWithLifecycle()
@@ -98,28 +103,38 @@ fun SettingsScreen(onBack: () -> Unit) {
         if (uri != null) runCatching {
             val json = app.prefs.exportJson { id -> app.repo.stop(id)?.number }
             context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
-        }.onSuccess { Toast.makeText(context, "Copia guardada", Toast.LENGTH_SHORT).show() }
-            .onFailure { Toast.makeText(context, "No se pudo guardar: ${it.message}", Toast.LENGTH_LONG).show() }
+        }.onSuccess { Toast.makeText(context, tr("Copia guardada"), Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(context, tr("No se pudo guardar: ${it.message}"), Toast.LENGTH_LONG).show() }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             val json = context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }.orEmpty()
             app.prefs.importJson(json) { n -> app.repo.stopByNumber(n)?.id }
-        }.onSuccess { Toast.makeText(context, "Copia restaurada ($it favoritas)", Toast.LENGTH_SHORT).show() }
-            .onFailure { Toast.makeText(context, "No se pudo leer: ${it.message}", Toast.LENGTH_LONG).show() }
+        }.onSuccess { Toast.makeText(context, tr("Copia restaurada ($it favoritas)"), Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(context, tr("No se pudo leer: ${it.message}"), Toast.LENGTH_LONG).show() }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Ajustes") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Volver")) } },
             )
         },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         ) {
+            SectionHeader("Idioma")
+            val lang by app.prefs.language.collectAsStateWithLifecycle()
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Choice(
+                    options = listOf(Lang.ES to "Español", Lang.EN to "English", Lang.PT to "Português"),
+                    selected = lang.takeIf { it != Lang.SYSTEM },
+                    onSelect = app.prefs::setLanguage,
+                )
+            }
+
             SectionHeader("Tema")
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Palette.entries.groupBy { it.family }.forEach { (family, list) ->
@@ -207,8 +222,25 @@ fun SettingsScreen(onBack: () -> Unit) {
                 )
             }
 
+            SectionHeader("Accesibilidad")
+            Group {
+                val large by app.prefs.largeText.collectAsStateWithLifecycle()
+                SettingRow(
+                    Icons.Outlined.TextFields, "Texto grande",
+                    "Letras más grandes en toda la app, además del tamaño del móvil.",
+                    onClick = { app.prefs.setLargeText(!large) },
+                    trailing = { androidx.compose.material3.Switch(checked = large, onCheckedChange = app.prefs::setLargeText) },
+                )
+            }
+
             SectionHeader("Tus datos")
             Group {
+                SettingRow(
+                    Icons.Outlined.BarChart, "Historial y estadísticas",
+                    "Tus viajes, líneas más usadas y tiempo esperando",
+                    onClick = { onOpen("stats") },
+                )
+                GroupDivider()
                 SettingRow(Icons.Outlined.StarOutline, "Paradas favoritas", "${favorites.size}")
                 GroupDivider()
                 SettingRow(
@@ -267,6 +299,15 @@ fun SettingsScreen(onBack: () -> Unit) {
                     if (status.updating) "Buscando horarios nuevos…" else "Buscar horarios nuevos",
                     status.error?.let { "Último error: $it" },
                     onClick = if (status.updating) null else ({ app.repo.refresh(force = true) }),
+                )
+            }
+
+            SectionHeader("Notas del parche")
+            Group {
+                SettingRow(
+                    Icons.Outlined.NewReleases, "Notas del parche",
+                    "Leviatan ${BuildConfig.VERSION_NAME} · Novedades de cada versión de Leviatan",
+                    onClick = { onOpen("patchnotes") },
                 )
             }
 

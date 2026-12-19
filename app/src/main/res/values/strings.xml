@@ -1,14 +1,14 @@
 <resources>
-    <string name="app_name">Leviatan</string>
+    <string name="app_name" translatable="false">Leviatan</string>
     <string name="widget_stop_small_desc">Parada (pequeño): el próximo bus de una parada</string>
     <string name="widget_stop_medium_desc">Parada (mediano): los próximos buses de una parada</string>
     <string name="widget_stop_large_desc">Parada (grande): todas las líneas de una parada con sus minutos</string>
     <string name="widget_trip_desc">Tu viaje: el paso actual del viaje en curso</string>
     <string name="widget_route_desc">Trayecto: el próximo bus de un trayecto guardado</string>
     <string name="sc_home">Casa</string>
-    <string name="sc_home_long">Ruta a Casa</string>
+    <string name="sc_home_long">Llévame a casa</string>
     <string name="sc_work">Trabajo</string>
-    <string name="sc_work_long">Ruta al Trabajo</string>
+    <string name="sc_work_long">Llévame al trabajo</string>
     <string name="sc_near">Parada cercana</string>
     <string name="sc_near_long">Parada más cercana</string>
     <string name="widget_near_desc">Cerca de ti: la parada más cercana con sus próximos buses</string>

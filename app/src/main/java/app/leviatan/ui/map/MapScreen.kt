@@ -1,5 +1,6 @@
 package app.leviatan.ui.map
 
+import app.leviatan.i18n.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -30,7 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import app.leviatan.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -125,7 +126,7 @@ fun MapScreen(dark: Boolean, onStopClick: (String) -> Unit, onLineClick: (String
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.surface,
-            ) { Icon(Icons.Filled.MyLocation, "Mi ubicación", tint = MaterialTheme.colorScheme.primary) }
+            ) { Icon(Icons.Filled.MyLocation, tr("Mi ubicación"), tint = MaterialTheme.colorScheme.primary) }
 
             if (focus != null) {
                 Spacer(Modifier.height(10.dp))
@@ -181,7 +182,7 @@ private fun StopSheet(
                         Text("${(distance / 80).coerceAtLeast(1)} min a pie", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if (onClose != null) IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Cerrar") }
+                if (onClose != null) IconButton(onClick = onClose) { Icon(Icons.Filled.Close, tr("Cerrar")) }
             }
             if (lines.isNotEmpty()) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

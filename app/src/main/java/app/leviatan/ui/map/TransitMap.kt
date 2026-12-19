@@ -1,5 +1,6 @@
 package app.leviatan.ui.map
 
+import app.leviatan.i18n.tr
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -292,7 +293,7 @@ fun TransitMap(
                 modifier = Modifier.align(locateAlignment).padding(12.dp),
             ) {
                 androidx.compose.material3.Icon(
-                    androidx.compose.material.icons.Icons.Filled.MyLocation, "Mi ubicación",
+                    androidx.compose.material.icons.Icons.Filled.MyLocation, tr("Mi ubicación"),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }

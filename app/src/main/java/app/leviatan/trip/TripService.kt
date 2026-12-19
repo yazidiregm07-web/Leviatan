@@ -1,5 +1,6 @@
 package app.leviatan.trip
 
+import app.leviatan.i18n.tr
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -64,6 +65,13 @@ object TripTracker {
 
     fun start(context: Context, journey: Journey, walkPaths: Map<WalkLeg, WalkPath>) {
         _active.value = ActiveTrip(journey, walkPaths)
+        runCatching {
+            val app = LeviatanApp.instance
+            app.prefs.history.tripStarted(
+                journey.legs.first().from.name, journey.legs.last().to.name,
+                journey.buses.map { app.repo.lineOfRoute(it.routeId)?.shortName ?: it.routeId },
+            )
+        }
         ContextCompat.startForegroundService(context, Intent(context, TripService::class.java))
     }
 
@@ -87,6 +95,7 @@ class TripService : Service() {
     private var lastWidget = 0L
     private var lastSpeed: Float? = null
     private var boardedLeg: Int? = null
+    private var lastStat = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -171,6 +180,15 @@ class TripService : Service() {
             boardedLeg = boardedLeg,
         )
         if (g.kind == GuidanceKind.ON_BUS || g.kind == GuidanceKind.ALIGHT_NEXT || g.kind == GuidanceKind.ALIGHT_NOW) boardedLeg = g.legIndex
+        // Estadísticas: tiempo esperando y dentro del bus.
+        val ms = System.currentTimeMillis()
+        val dt = if (lastStat == 0L) 0 else ((ms - lastStat) / 1000).toInt().coerceIn(0, 60)
+        lastStat = ms
+        when (g.kind) {
+            GuidanceKind.WAIT -> app.prefs.history.addTime(waitSec = dt)
+            GuidanceKind.ON_BUS, GuidanceKind.ALIGHT_NEXT, GuidanceKind.ALIGHT_NOW -> app.prefs.history.addTime(busSec = dt)
+            else -> Unit
+        }
         g = withLeaveTime(g, t, now)
         TripTracker.update { it.copy(guidance = g, lastLat = lat, lastLon = lon) }
         return g
@@ -221,7 +239,10 @@ class TripService : Service() {
             GuidanceKind.ALIGHT_NEXT -> once("alight:${g.legIndex}") {
                 alert("Bájate en la próxima", g.detail)
             }
-            GuidanceKind.ARRIVED -> once("arrived") { alert("Has llegado", g.detail, vibrate = false) }
+            GuidanceKind.ARRIVED -> once("arrived") {
+                LeviatanApp.instance.prefs.history.tripCompleted()
+                alert("Has llegado", g.detail, vibrate = false)
+            }
             else -> Unit
         }
         // Era "Sal a las…" y ya ha llegado la hora.
@@ -274,8 +295,8 @@ class TripService : Service() {
         if (!canNotify()) return
         val n = NotificationCompat.Builder(this, if (loud) CH_LEAVE else CH_ALERTS)
             .setSmallIcon(R.drawable.ic_stat_bus)
-            .setContentTitle(title)
-            .setContentText(text)
+            .setContentTitle(tr(title))
+            .setContentText(tr(text))
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
@@ -327,8 +348,8 @@ class TripService : Service() {
         val dest = t.journey.legs.last().to.name
         return NotificationCompat.Builder(this, CH_TRIP)
             .setSmallIcon(R.drawable.ic_stat_bus)
-            .setContentTitle(t.guidance.title)
-            .setContentText(t.guidance.detail)
+            .setContentTitle(tr(t.guidance.title))
+            .setContentText(tr(t.guidance.detail))
             .setSubText("Tu viaje · a $dest")
             .setCustomContentView(small)
             .setCustomBigContentView(big)

@@ -1,5 +1,8 @@
 package app.leviatan
 
+import app.leviatan.ui.settings.PatchNotesScreen
+import app.leviatan.ui.settings.StatsScreen
+import app.leviatan.i18n.tr
 import android.content.Intent
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -54,7 +57,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import app.leviatan.i18n.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -83,6 +86,7 @@ import app.leviatan.ui.lines.LineScreen
 import app.leviatan.ui.lines.LinesScreen
 import app.leviatan.ui.lists.StopsScreen
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.DirectionsBus
@@ -124,7 +128,17 @@ class MainActivity : ComponentActivity() {
                 statusBarStyle = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0),
                 navigationBarStyle = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0),
             )
+            val lang by app.prefs.language.collectAsStateWithLifecycle()
+            val large by app.prefs.largeText.collectAsStateWithLifecycle()
+            val baseDensity = androidx.compose.ui.platform.LocalDensity.current
             LeviatanTheme(palette = palette, dark = dark) {
+              // Texto grande: se suma al tamaño de letra del móvil. Cambiar de idioma repinta todo.
+              androidx.compose.runtime.CompositionLocalProvider(
+                  androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                      baseDensity.density, baseDensity.fontScale * if (large) 1.2f else 1f,
+                  ),
+              ) {
+              androidx.compose.runtime.key(lang) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     // Animación de arranque: cada vez que la app se abre desde cero (no al volver del segundo plano).
                     var showSplash by remember { mutableStateOf(!SplashState.shown) }
@@ -133,6 +147,8 @@ class MainActivity : ComponentActivity() {
                         if (showSplash) LeviatanSplash { SplashState.shown = true; showSplash = false }
                     }
                 }
+              }
+              }
             }
         }
     }
@@ -194,7 +210,7 @@ private fun LeviatanRoot(dark: Boolean) {
                         }
                     },
                     actions = {
-                        IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Outlined.Settings, "Ajustes") }
+                        IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Outlined.Settings, tr("Ajustes")) }
                     },
                 )
             }
@@ -217,6 +233,16 @@ private fun LeviatanRoot(dark: Boolean) {
         Column(Modifier.fillMaxSize().padding(padding)) {
             AnimatedVisibility(status.updating) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            // Sin conexión: la app sigue con los horarios guardados en el móvil.
+            val online by app.online.collectAsStateWithLifecycle()
+            AnimatedVisibility(!online) {
+                Text(
+                    "Sin conexión: horarios guardados en el móvil",
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 16.dp, vertical = 6.dp),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
             NavHost(
                 nav, startDestination = Tab.HOME.route, modifier = Modifier.weight(1f),
@@ -255,7 +281,9 @@ private fun LeviatanRoot(dark: Boolean) {
                 screen("alerts?line={line}") { entry ->
                     AlertsScreen(entry.arguments?.getString("line"), dark = dark, onBack = { nav.popBackStack() }, onLineClick = openLine)
                 }
-                screen("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
+                screen("settings") { SettingsScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
+                screen("patchnotes") { PatchNotesScreen(onBack = { nav.popBackStack() }) }
+                screen("stats") { StatsScreen(onBack = { nav.popBackStack() }, onStopClick = openStop) }
                 screen("stop/{id}") { entry ->
                     val id = entry.arguments?.getString("id").orEmpty()
                     StopScreen(
@@ -302,6 +330,7 @@ private suspend fun handleOpen(i: Intent, nav: NavHostController) {
                 if (place == null) nav.navigate("place/${if (i.data?.host == "casa") "home" else "work"}")
                 else {
                     app.trip.update { it.copy(origin = myLocationPlace(), destination = place, mode = TimeMode.NOW) }
+                    app.trip.autoOpenFirst = true
                     nav.navigate("routes")
                 }
             }
